@@ -1,0 +1,12 @@
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import { Toaster } from 'sonner'
+import AppRouter from './routes/AppRouter'
+import './index.css'
+
+ReactDOM.createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    <AppRouter />
+    <Toaster position="top-right" richColors closeButton />
+  </React.StrictMode>,
+)
