@@ -1,28 +1,27 @@
 import React, { useState, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Plus, X, Lock, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, X, Lock, Trash2, User, Clock, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
 import { Button, Modal, Badge, Input, Textarea } from '../../components/ui';
-import { cn } from '../../utils';
+import { cn, formatDateLabel, formatCurrency } from '../../utils';
 import type { Reservation, BlockedSlot } from '../../types';
 
-const DAYS = ['LUN','MAR','MIE','JUE','VIE','SAB','DOM'];
-const HOURS = Array.from({ length: 13 }, (_, i) => 8 + i);
+const DAYS   = ['LUN','MAR','MIÉ','JUE','VIE','SÁB','DOM'];
+const HOURS  = Array.from({ length: 13 }, (_, i) => 8 + i);
 
-const STATUS_COLORS: Record<string, string> = {
-  confirmed: 'bg-blue-600 text-white',
-  checkin: 'bg-purple-500 text-white',
-  completed: 'bg-green-500 text-white',
-  pending: 'bg-yellow-400 text-white',
-  cancelled: 'bg-gray-300 text-gray-600',
+const STATUS_CFG: Record<string, { label: string; color: string }> = {
+  confirmed: { label: 'Confirmado',  color: 'bg-blue-600 text-white' },
+  checkin:   { label: 'En progreso', color: 'bg-purple-500 text-white' },
+  completed: { label: 'Completado',  color: 'bg-green-500 text-white' },
+  pending:   { label: 'Pendiente',   color: 'bg-yellow-400 text-white' },
+  cancelled: { label: 'Cancelado',   color: 'bg-gray-300 text-gray-600' },
 };
 
-function getWeekDates(offset: number): Date[] {
-  const today = new Date();
-  const monday = new Date(today);
-  const dayOfWeek = today.getDay();
+function getWeekDates(baseDate: Date): Date[] {
+  const monday = new Date(baseDate);
+  const dayOfWeek = baseDate.getDay();
   const diff = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  monday.setDate(today.getDate() + diff + offset * 7);
+  monday.setDate(baseDate.getDate() + diff);
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday);
     d.setDate(monday.getDate() + i);
@@ -30,10 +29,30 @@ function getWeekDates(offset: number): Date[] {
   });
 }
 
+function getMonthDates(baseDate: Date): Date[] {
+  const year = baseDate.getFullYear();
+  const month = baseDate.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const dates = [];
+  for (let d = 1; d <= lastDay.getDate(); d++) {
+    dates.push(new Date(year, month, d));
+  }
+  return dates;
+}
+
+function dateStr(d: Date): string {
+  return d.toISOString().split('T')[0];
+}
+
 const CalendarPage: React.FC = () => {
-  const { getMyBusiness, getBusinessReservations, addBlockedSlot, removeBlockedSlot } = useStore();
-  const business = getMyBusiness();
-  const [weekOffset, setWeekOffset] = useState(0);
+  const store = useStore();
+  const { getMyBusiness, getBusinessReservations, addBlockedSlot, removeBlockedSlot } = store;
+  const business     = getMyBusiness();
+  const allUsers     = useStore(s => s.users);
+
+  const [baseDate, setBaseDate] = useState(new Date());
+  const [viewMode, setViewMode] = useState<'Día' | 'Semana' | 'Mes'>('Semana');
   const [selected, setSelected] = useState<Reservation | null>(null);
   const [selectedBlock, setSelectedBlock] = useState<BlockedSlot | null>(null);
   const [blockModalOpen, setBlockModalOpen] = useState(false);
@@ -42,33 +61,57 @@ const CalendarPage: React.FC = () => {
   const [blockReason, setBlockReason] = useState('');
 
   const reservations = business ? getBusinessReservations(business.id) : [];
-  const weekDates = useMemo(() => getWeekDates(weekOffset), [weekOffset]);
+  
+  const currentDates = useMemo(() => {
+    if (viewMode === 'Día') return [baseDate];
+    if (viewMode === 'Semana') return getWeekDates(baseDate);
+    return getMonthDates(baseDate);
+  }, [baseDate, viewMode]);
 
   if (!business) return null;
 
-  const rangeLabel = `${weekDates[0].getDate()} - ${weekDates[6].getDate()} de ${weekDates[0].toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })}`;
+  const rangeLabel = viewMode === 'Día' 
+    ? `${baseDate.getDate()} de ${baseDate.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })}`
+    : viewMode === 'Semana'
+    ? `${currentDates[0].getDate()} – ${currentDates[6].getDate()} de ${currentDates[0].toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })}`
+    : `${baseDate.toLocaleDateString('es-PE', { month: 'long', year: 'numeric' })}`;
 
-  const getReservationsForSlot = (date: Date, hour: number) => {
-    const dateStr = date.toISOString().split('T')[0];
-    return reservations.filter(r => {
-      if (r.date !== dateStr || r.status === 'cancelled') return false;
+  const handlePrev = () => {
+    const d = new Date(baseDate);
+    if (viewMode === 'Día') d.setDate(d.getDate() - 1);
+    else if (viewMode === 'Semana') d.setDate(d.getDate() - 7);
+    else d.setMonth(d.getMonth() - 1);
+    setBaseDate(d);
+  };
+
+  const handleNext = () => {
+    const d = new Date(baseDate);
+    if (viewMode === 'Día') d.setDate(d.getDate() + 1);
+    else if (viewMode === 'Semana') d.setDate(d.getDate() + 7);
+    else d.setMonth(d.getMonth() + 1);
+    setBaseDate(d);
+  };
+
+  const activeReservationsForDate = (d: Date) =>
+    reservations.filter(r => r.date === dateStr(d) && r.status !== 'cancelled');
+
+  const getSlotRes = (d: Date, hour: number) =>
+    reservations.filter(r => {
+      if (r.date !== dateStr(d) || r.status === 'cancelled') return false;
       const [h] = r.time.split(':').map(Number);
       return h === hour;
     });
-  };
 
-  const getBlockedForSlot = (date: Date, hour: number) => {
-    const dateStr = date.toISOString().split('T')[0];
-    return (business.blockedSlots ?? []).filter(b => {
-      if (b.date !== dateStr) return false;
+  const getSlotBlocks = (d: Date, hour: number) =>
+    (business.blockedSlots ?? []).filter(b => {
+      if (b.date !== dateStr(d)) return false;
       const [h] = b.time.split(':').map(Number);
       return h === hour;
     });
-  };
 
-  const openBlockModal = (date?: Date) => {
-    setBlockDate(date ? date.toISOString().split('T')[0] : weekDates[0].toISOString().split('T')[0]);
-    setBlockTime('08:00');
+  const openBlockModal = (d?: Date, hour?: number) => {
+    setBlockDate(d ? dateStr(d) : dateStr(baseDate));
+    setBlockTime(hour != null ? `${String(hour).padStart(2,'0')}:00` : '08:00');
     setBlockReason('');
     setBlockModalOpen(true);
   };
@@ -86,6 +129,10 @@ const CalendarPage: React.FC = () => {
     setSelectedBlock(null);
   };
 
+  // Lookup for selected reservation detail
+  const selCustomer = selected ? allUsers.find(u => u.id === selected.customerId) : null;
+  const selService  = selected ? business.services.find(s => s.id === selected.serviceId) : null;
+
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -95,125 +142,220 @@ const CalendarPage: React.FC = () => {
         </div>
         <div className="flex items-center gap-2">
           <div className="bg-gray-100 rounded-xl p-1 flex gap-1">
-            {['Dia','Semana','Mes'].map(v => (
-              <button key={v} onClick={() => v !== 'Semana' && toast.info('Vista próximamente disponible')}
-                className={cn('px-3 py-1.5 rounded-lg text-xs font-bold', v === 'Semana' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500')}>{v}</button>
+            {(['Día', 'Semana', 'Mes'] as const).map(v => (
+              <button key={v} onClick={() => setViewMode(v)}
+                className={cn('px-3 py-1.5 rounded-lg text-xs font-bold', viewMode === v ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:bg-white/50')}>
+                {v}
+              </button>
             ))}
           </div>
-          <Button variant="primary" size="sm" className="rounded-xl gap-1.5" onClick={() => openBlockModal()}><Plus size={14} /> Bloquear Horario</Button>
+          <Button variant="primary" size="sm" className="rounded-xl gap-1.5" onClick={() => openBlockModal()}>
+            <Plus size={14} /> Bloquear Horario
+          </Button>
         </div>
       </div>
 
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h2 className="font-bold text-gray-900">{rangeLabel}</h2>
         <div className="flex items-center gap-2 flex-wrap">
-          <button onClick={() => setWeekOffset(w => w - 1)} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50"><ChevronLeft size={15} /></button>
-          <button onClick={() => setWeekOffset(0)} className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50">Hoy</button>
-          <button onClick={() => setWeekOffset(w => w + 1)} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50"><ChevronRight size={15} /></button>
+          <button onClick={handlePrev} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50">
+            <ChevronLeft size={15} />
+          </button>
+          <button onClick={() => setBaseDate(new Date())} className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50">
+            Hoy
+          </button>
+          <button onClick={handleNext} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50">
+            <ChevronRight size={15} />
+          </button>
+          {/* Leyenda */}
           <div className="flex items-center gap-3 ml-3 text-xs text-gray-500 flex-wrap">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 bg-blue-600 rounded-full" /> Confirmado</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 bg-purple-500 rounded-full" /> En Progreso</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 bg-green-500 rounded-full" /> Finalizado</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 bg-gray-400 rounded-full" /> Bloqueado</span>
+            {[
+              { color: 'bg-blue-600',   label: 'Confirmado'  },
+              { color: 'bg-purple-500', label: 'En progreso' },
+              { color: 'bg-green-500',  label: 'Completado'  },
+              { color: 'bg-gray-400',   label: 'Bloqueado'   },
+            ].map(l => (
+              <span key={l.label} className="flex items-center gap-1.5">
+                <span className={cn('w-2.5 h-2.5 rounded-full', l.color)} /> {l.label}
+              </span>
+            ))}
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-x-auto">
-        <div className="grid grid-cols-8 min-w-[800px]">
-          <div className="border-b border-r border-gray-100 p-2" />
-          {weekDates.map((d, i) => {
+      {viewMode === 'Mes' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {currentDates.map((d, i) => {
+            const count = activeReservationsForDate(d).length;
+            const resList = activeReservationsForDate(d);
             const isToday = d.toDateString() === new Date().toDateString();
+            
             return (
-              <div key={i} className={cn('border-b border-r border-gray-100 p-2 text-center', isToday && 'bg-blue-50')}>
-                <p className="text-xs font-bold text-gray-400">{DAYS[i]}</p>
-                <p className={cn('text-lg font-extrabold', isToday ? 'text-blue-600' : 'text-gray-800')}>{d.getDate()}</p>
+              <div key={i} className={cn("bg-white border rounded-2xl p-4 shadow-sm", isToday ? "border-blue-300 ring-1 ring-blue-300" : "border-gray-100")}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <span className={cn("text-xl font-black", isToday ? "text-blue-600" : "text-gray-900")}>{d.getDate()}</span>
+                    <span className="text-xs font-bold text-gray-400 uppercase">{DAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]}</span>
+                  </div>
+                  {count > 0 && <Badge color={isToday ? "blue" : "gray"}>{count} Citas</Badge>}
+                </div>
+                {count === 0 ? (
+                  <div className="text-center py-6 text-gray-300 text-xs font-medium">Libre</div>
+                ) : (
+                  <div className="space-y-2 max-h-40 overflow-y-auto custom-scrollbar pr-1">
+                    {resList.map(res => {
+                       const customer = allUsers.find(u => u.id === res.customerId);
+                       const cfg = STATUS_CFG[res.status] ?? STATUS_CFG.pending;
+                       return (
+                         <button key={res.id} onClick={() => setSelected(res)}
+                           className={cn('w-full text-left p-2 rounded-xl text-xs font-semibold flex flex-col gap-0.5 shadow-sm', cfg.color)}>
+                           <div className="flex justify-between items-center">
+                             <span className="truncate">{customer?.name ?? 'Cliente'}</span>
+                             <span className="opacity-80 font-bold">{res.time}</span>
+                           </div>
+                         </button>
+                       );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}
+        </div>
+      ) : (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-x-auto">
+          <div className={cn("grid min-w-[800px]", viewMode === 'Día' ? "grid-cols-2" : "grid-cols-8")}>
+            {/* Column headers */}
+            <div className="border-b border-r border-gray-100 p-2 bg-gray-50/50" />
+            {currentDates.map((d, i) => {
+              const isToday = d.toDateString() === new Date().toDateString();
+              const count   = activeReservationsForDate(d).length;
+              return (
+                <div key={i} className={cn('border-b border-r border-gray-100 p-3 text-center', isToday ? 'bg-blue-50/50' : 'bg-gray-50/50')}>
+                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">{DAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]}</p>
+                  <p className={cn('text-xl font-black mt-0.5', isToday ? 'text-[#2563EB]' : 'text-gray-900')}>{d.getDate()}</p>
+                  {count > 0 && (
+                    <span className={cn('inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full mt-1.5 shadow-sm',
+                      isToday ? 'bg-[#2563EB] text-white' : 'bg-white border border-gray-200 text-gray-700')}>
+                      {count} cita{count !== 1 ? 's' : ''}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
 
-          {HOURS.map(hour => (
-            <React.Fragment key={hour}>
-              <div className="border-b border-r border-gray-100 p-2 text-xs text-gray-400 font-semibold text-right">
-                {String(hour).padStart(2,'0')}:00
-              </div>
-              {weekDates.map((d, i) => {
-                const slotRes = getReservationsForSlot(d, hour);
-                const slotBlocks = getBlockedForSlot(d, hour);
-                return (
-                  <div key={i} className="border-b border-r border-gray-100 p-1 min-h-[56px] relative group">
-                    {slotRes.map(res => {
-                      const { users, businesses } = useStore.getState();
-                      const customer = users.find(u => u.id === res.customerId);
-                      const biz = businesses.find(b => b.id === res.businessId);
-                      const service = biz?.services.find(s => s.id === res.serviceId);
-                      return (
-                        <button key={res.id} onClick={() => setSelected(res)}
-                          className={cn('w-full text-left p-1.5 rounded-lg text-[10px] font-semibold mb-1', STATUS_COLORS[res.status] || 'bg-gray-200')}>
-                          <p className="truncate">{customer?.name}</p>
-                          <p className="opacity-80 truncate">{service?.name}</p>
-                          <p className="opacity-70">{res.time}</p>
+            {/* Time rows */}
+            {HOURS.map(hour => (
+              <React.Fragment key={hour}>
+                <div className="border-b border-r border-gray-100 p-2 text-xs text-gray-400 font-bold text-right pr-3 flex items-start justify-end pt-3">
+                  {String(hour).padStart(2,'0')}:00
+                </div>
+                {currentDates.map((d, i) => {
+                  const slotRes    = getSlotRes(d, hour);
+                  const slotBlocks = getSlotBlocks(d, hour);
+                  return (
+                    <div key={i} className="border-b border-r border-gray-100 p-1.5 min-h-[80px] relative group hover:bg-gray-50/30 transition-colors">
+                      {slotRes.map(res => {
+                        const customer = allUsers.find(u => u.id === res.customerId);
+                        const svc      = business.services.find(s => s.id === res.serviceId);
+                        const cfg      = STATUS_CFG[res.status] ?? STATUS_CFG.pending;
+                        return (
+                          <button key={res.id} onClick={() => setSelected(res)}
+                            className={cn('w-full text-left p-2 rounded-xl text-xs font-semibold mb-1.5 shadow-sm transition-transform hover:scale-[1.02]', cfg.color)}>
+                            <p className="font-extrabold truncate">{customer?.name ?? 'Cliente'}</p>
+                            <p className="opacity-90 truncate text-[10px]">{svc?.name}</p>
+                            <p className="opacity-80 font-bold mt-1">{res.time}</p>
+                          </button>
+                        );
+                      })}
+                      {slotBlocks.map(block => (
+                        <button key={block.id} onClick={() => setSelectedBlock(block)}
+                          className="w-full text-left p-2 rounded-xl text-[10px] font-bold mb-1.5 bg-gray-200 text-gray-700 flex items-center gap-1.5 shadow-sm hover:bg-gray-300 transition-colors">
+                          <Lock size={12} className="shrink-0"/> <span className="truncate">{block.reason || 'Bloqueado'}</span>
                         </button>
-                      );
-                    })}
-                    {slotBlocks.map(block => (
-                      <button key={block.id} onClick={() => setSelectedBlock(block)}
-                        className="w-full text-left p-1.5 rounded-lg text-[10px] font-semibold mb-1 bg-gray-300 text-gray-600 flex items-center gap-1">
-                        <Lock size={10} /> <span className="truncate">Bloqueado</span>
-                      </button>
-                    ))}
-                    {slotRes.length === 0 && slotBlocks.length === 0 && (
-                      <button onClick={() => openBlockModal(d)}
-                        className="absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-gray-300 hover:text-blue-500 transition-opacity">
-                        <Plus size={14} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </React.Fragment>
-          ))}
+                      ))}
+                      {slotRes.length === 0 && slotBlocks.length === 0 && (
+                        <button onClick={() => openBlockModal(d, hour)}
+                          className="absolute inset-0 opacity-0 group-hover:opacity-100 flex items-center justify-center text-[#2563EB] hover:bg-blue-50/50 transition-all rounded-lg m-1 border-2 border-dashed border-[#2563EB]/30">
+                          <Plus size={18} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </React.Fragment>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* Reservation detail modal */}
+      {/* ── RESERVATION DETAIL MODAL ───────────────────────────────────────── */}
       <Modal isOpen={!!selected} onClose={() => setSelected(null)} size="sm">
-        <div className="p-8 text-center">
-          {!selected ? (
-            <>
-              <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-3 text-gray-300 text-xl">D</div>
-              <p className="text-sm text-gray-500">Selecciona una cita para ver los detalles</p>
-            </>
-          ) : (() => {
-            const { users, businesses } = useStore.getState();
-            const customer = users.find(u => u.id === selected.customerId);
-            const biz = businesses.find(b => b.id === selected.businessId);
-            const service = biz?.services.find(s => s.id === selected.serviceId);
-            return (
-              <div className="text-left">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-extrabold text-gray-900">Detalle de la Cita</h3>
-                  <button onClick={() => setSelected(null)} className="p-1 rounded-lg hover:bg-gray-100"><X size={16} /></button>
-                </div>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between"><span className="text-gray-500">Cliente</span><span className="font-bold">{customer?.name}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Servicio</span><span>{service?.name}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Hora</span><span>{selected.time}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Monto</span><span className="font-bold text-blue-600">S/ {selected.totalAmount.toFixed(2)}</span></div>
-                  <div className="flex justify-between"><span className="text-gray-500">Estado</span><Badge color="blue">{selected.status}</Badge></div>
-                </div>
+        {selected && (
+          <div className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-extrabold text-gray-900">Detalle de la Cita</h3>
+              <button onClick={() => setSelected(null)} className="p-1 rounded-lg hover:bg-gray-100">
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Customer chip */}
+            <div className="flex items-center gap-3 bg-gray-50 rounded-xl p-3 mb-4">
+              <div className="w-9 h-9 bg-blue-100 rounded-full flex items-center justify-center font-extrabold text-blue-700 shrink-0">
+                {selCustomer?.name?.charAt(0) ?? 'C'}
               </div>
-            );
-          })()}
-        </div>
+              <div>
+                <p className="font-bold text-gray-900 text-sm">{selCustomer?.name ?? 'Cliente'}</p>
+                <p className="text-xs text-gray-500">{selCustomer?.email}</p>
+              </div>
+              <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 capitalize">
+                {selCustomer?.membership ?? 'free'}
+              </span>
+            </div>
+
+            <div className="space-y-2.5 text-sm">
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 flex items-center gap-1.5"><User size={13} /> Servicio</span>
+                <span className="font-semibold">{selService?.name ?? '—'}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 flex items-center gap-1.5"><Clock size={13} /> Hora</span>
+                <span>{selected.time} · {selService?.duration ?? '—'} min</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500">Fecha</span>
+                <span>{formatDateLabel(selected.date)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500 flex items-center gap-1.5"><CreditCard size={13} /> Monto</span>
+                <span className="font-extrabold text-[#2563EB]">{formatCurrency(selected.totalAmount)}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-gray-500">Estado</span>
+                <Badge color={selected.status === 'confirmed' ? 'blue' : selected.status === 'completed' ? 'green' : selected.status === 'checkin' ? 'purple' : selected.status === 'cancelled' ? 'red' : 'gray'}>
+                  {STATUS_CFG[selected.status]?.label ?? selected.status}
+                </Badge>
+              </div>
+              {selected.paymentMethod && (
+                <div className="flex justify-between items-center">
+                  <span className="text-gray-500">Pago</span>
+                  <span className="capitalize font-semibold text-gray-700">
+                    {selected.paymentMethod === 'cash' ? 'Efectivo' : selected.paymentMethod === 'card' ? `Tarjeta •••• ${selected.paymentReference ?? ''}` : selected.paymentMethod === 'yape' ? `Yape · Op. ${selected.paymentReference ?? ''}` : `Plin · Op. ${selected.paymentReference ?? ''}`}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
 
-      {/* Blocked slot detail modal */}
+      {/* ── BLOCKED SLOT DETAIL MODAL ──────────────────────────────────────── */}
       <Modal isOpen={!!selectedBlock} onClose={() => setSelectedBlock(null)} title="Horario bloqueado" size="sm">
         {selectedBlock && (
           <div className="p-6 space-y-3">
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-gray-500">Fecha</span><span className="font-bold">{selectedBlock.date}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Fecha</span><span className="font-bold">{formatDateLabel(selectedBlock.date)}</span></div>
               <div className="flex justify-between"><span className="text-gray-500">Hora</span><span className="font-bold">{selectedBlock.time}</span></div>
               <div className="flex justify-between"><span className="text-gray-500">Motivo</span><span>{selectedBlock.reason}</span></div>
             </div>
@@ -224,18 +366,23 @@ const CalendarPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* Add blocked slot modal */}
+      {/* ── ADD BLOCKED SLOT MODAL ─────────────────────────────────────────── */}
       <Modal isOpen={blockModalOpen} onClose={() => setBlockModalOpen(false)} title="Bloquear Horario" size="sm">
         <div className="p-6 space-y-4">
           <Input label="Fecha" type="date" value={blockDate} onChange={e => setBlockDate(e.target.value)} />
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Hora</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1.5">Hora de inicio</label>
             <select value={blockTime} onChange={e => setBlockTime(e.target.value)}
               className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30">
-              {HOURS.map(h => <option key={h} value={`${String(h).padStart(2,'0')}:00`}>{String(h).padStart(2,'0')}:00</option>)}
+              {HOURS.map(h => (
+                <option key={h} value={`${String(h).padStart(2,'0')}:00`}>
+                  {String(h).padStart(2,'0')}:00
+                </option>
+              ))}
             </select>
           </div>
-          <Textarea label="Motivo (opcional)" placeholder="Ej. Mantenimiento, personal de vacaciones..." rows={2} value={blockReason} onChange={e => setBlockReason(e.target.value)} />
+          <Textarea label="Motivo (opcional)" placeholder="Ej. Mantenimiento, personal de vacaciones…"
+            rows={2} value={blockReason} onChange={e => setBlockReason(e.target.value)} />
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => setBlockModalOpen(false)} className="flex-1 rounded-xl">Cancelar</Button>
             <Button variant="primary" onClick={handleAddBlock} className="flex-1 rounded-xl">Bloquear</Button>

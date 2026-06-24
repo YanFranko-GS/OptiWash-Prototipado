@@ -12,6 +12,7 @@ const d3 = new Date(Date.now() + 3*86400000).toISOString().split('T')[0];
 const w1ago = new Date(Date.now() - 7*86400000).toISOString().split('T')[0];
 const w2ago = new Date(Date.now() - 14*86400000).toISOString().split('T')[0];
 const m1ago = new Date(Date.now() - 30*86400000).toISOString().split('T')[0];
+const daysAgo = (n: number) => new Date(Date.now() - n*86400000).toISOString().split('T')[0];
 
 export const INITIAL_USERS: User[] = [
   {
@@ -19,14 +20,14 @@ export const INITIAL_USERS: User[] = [
     password: '123', role: 'customer', membership: 'free',
     referralCode: 'CLEAN50LIMA', createdAt: '2024-01-10', emailVerified: true,
     vehicles: [{ id: 'v1', plate: 'ABC-123', brand: 'Toyota', model: 'Yaris' }],
-    paymentMethods: [{ id: 'pm1', brand: 'Visa', last4: '4242', expiry: '08/27' }],
+    paymentMethods: [{ id: 'pm1', brand: 'Visa', last4: '4242', expiry: '08/27', holderName: 'JUAN PEREZ', isDefault: true }],
   },
   {
     id: 'u2', name: 'María López', email: 'pro@test.com', phone: '+51 912 345 678',
     password: '123', role: 'customer', membership: 'pro',
     referralCode: 'MARIAL2024', createdAt: '2024-02-15', emailVerified: true,
     vehicles: [{ id: 'v2', plate: 'XYZ-789', brand: 'Hyundai', model: 'Tucson' }],
-    paymentMethods: [{ id: 'pm2', brand: 'Mastercard', last4: '5511', expiry: '11/26' }],
+    paymentMethods: [{ id: 'pm2', brand: 'Mastercard', last4: '5511', expiry: '11/26', holderName: 'MARIA LOPEZ', isDefault: true }],
   },
   {
     id: 'u3', name: 'Pedro Soto', email: 'max@test.com', phone: '+51 999 888 777',
@@ -37,8 +38,8 @@ export const INITIAL_USERS: User[] = [
       { id: 'v4', plate: 'MNO-321', brand: 'Mini', model: 'Cooper' },
     ],
     paymentMethods: [
-      { id: 'pm3', brand: 'Visa', last4: '1881', expiry: '02/28' },
-      { id: 'pm4', brand: 'Amex', last4: '0007', expiry: '05/27' },
+      { id: 'pm3', brand: 'Visa', last4: '1881', expiry: '02/28', holderName: 'PEDRO SOTO', isDefault: true },
+      { id: 'pm4', brand: 'Amex', last4: '0007', expiry: '05/27', holderName: 'PEDRO SOTO' },
     ],
   },
   {
@@ -70,7 +71,7 @@ export const INITIAL_USERS: User[] = [
     password: '123', role: 'customer', membership: 'pro',
     referralCode: 'VALE8', createdAt: '2024-02-20', emailVerified: true,
     vehicles: [{ id: 'v6', plate: 'STU-987', brand: 'Kia', model: 'Sportage' }],
-    paymentMethods: [{ id: 'pm5', brand: 'Visa', last4: '9900', expiry: '07/26' }],
+    paymentMethods: [{ id: 'pm5', brand: 'Visa', last4: '9900', expiry: '07/26', holderName: 'CARLOS QUISPE', isDefault: true }],
   },
 ];
 
@@ -126,7 +127,7 @@ export const INITIAL_BUSINESSES: Business[] = [
     ],
     rating: 4.8, totalReviews: 124, membership: 'pro', status: 'approved', ownerId: 'u4',
     createdAt: '2024-01-01', cancellationPolicy: 'Penalización del 50% si cancelas en menos de 2 horas.',
-    category: 'Car wash', isVerified: true, acceptedPayments: ['cash', 'card', 'app'], blockedSlots: [],
+    category: 'Car wash', isVerified: true, acceptedPayments: ['cash', 'card', 'yape', 'plin'], blockedSlots: [],
   },
   {
     id: 'b2',
@@ -163,7 +164,7 @@ export const INITIAL_BUSINESSES: Business[] = [
     promotions: [],
     rating: 4.5, totalReviews: 88, membership: 'free', status: 'approved', ownerId: 'u5',
     createdAt: '2024-02-01', cancellationPolicy: 'Sin cancelaciones el mismo día.',
-    category: 'Detailing', isVerified: true, acceptedPayments: ['card', 'app'], blockedSlots: [],
+    category: 'Detailing', isVerified: true, acceptedPayments: ['card', 'yape'], blockedSlots: [],
   },
   {
     id: 'b3',
@@ -197,7 +198,7 @@ export const INITIAL_BUSINESSES: Business[] = [
     promotions: [],
     rating: 4.3, totalReviews: 56, membership: 'free', status: 'approved', ownerId: 'u5',
     createdAt: '2024-03-01', cancellationPolicy: 'Penalización del 50% si cancelas en menos de 2 horas.',
-    category: 'Car wash', isVerified: true, acceptedPayments: ['cash', 'card'], blockedSlots: [],
+    category: 'Car wash', isVerified: true, acceptedPayments: ['cash', 'card', 'yape'], blockedSlots: [],
   },
   {
     id: 'b4',
@@ -275,7 +276,7 @@ export const INITIAL_BUSINESSES: Business[] = [
     ],
     rating: 4.9, totalReviews: 128, membership: 'max', status: 'approved', ownerId: 'u4',
     createdAt: '2024-01-15', cancellationPolicy: 'Cancelar hasta 1 hora antes sin penalización (Plan Max).',
-    category: 'Car wash', isVerified: true, acceptedPayments: ['cash', 'card', 'app'], blockedSlots: [],
+    category: 'Car wash', isVerified: true, acceptedPayments: ['cash', 'card', 'yape', 'plin'], blockedSlots: [],
   },
   {
     id: 'b6',
@@ -316,7 +317,7 @@ export const INITIAL_BUSINESSES: Business[] = [
     ],
     rating: 4.6, totalReviews: 73, membership: 'pro', status: 'pending', ownerId: 'u5',
     createdAt: '2024-05-01', cancellationPolicy: 'Cancelar hasta 2 horas antes.',
-    category: 'Car wash', isVerified: false, acceptedPayments: ['cash', 'app'], blockedSlots: [],
+    category: 'Car wash', isVerified: false, acceptedPayments: ['cash', 'plin'], blockedSlots: [],
   },
   {
     id: 'b7',
@@ -350,7 +351,7 @@ export const INITIAL_BUSINESSES: Business[] = [
     promotions: [],
     rating: 4.7, totalReviews: 95, membership: 'pro', status: 'approved', ownerId: 'u5',
     createdAt: '2024-03-15', cancellationPolicy: 'Cancelar hasta 2 horas antes. Plan Pro.',
-    category: 'Premium', isVerified: true, acceptedPayments: ['card', 'app'], blockedSlots: [],
+    category: 'Premium', isVerified: true, acceptedPayments: ['card', 'yape'], blockedSlots: [],
   },
   {
     id: 'b8',
@@ -387,18 +388,18 @@ export const INITIAL_BUSINESSES: Business[] = [
 ];
 
 export const INITIAL_RESERVATIONS: Reservation[] = [
-  { id: 'r1', customerId: 'u1', businessId: 'b3', serviceId: 's17', date: today, time: '14:30', status: 'confirmed', totalAmount: 45, commission: 6.75, paymentMethod: 'card', createdAt: today },
-  { id: 'r2', customerId: 'u1', businessId: 'b2', serviceId: 's11', date: tomorrow, time: '09:00', status: 'confirmed', totalAmount: 85, commission: 12.75, paymentMethod: 'app', createdAt: today },
-  { id: 'r3', customerId: 'u1', businessId: 'b4', serviceId: 's21', date: '2023-10-15', time: '10:00', status: 'completed', totalAmount: 45, commission: 6.75, paymentMethod: 'cash', createdAt: '2023-10-15' },
-  { id: 'r4', customerId: 'u1', businessId: 'b1', serviceId: 's3', date: m1ago, time: '11:00', status: 'completed', totalAmount: 45, commission: 3.60, paymentMethod: 'card', createdAt: m1ago },
-  { id: 'r5', customerId: 'u1', businessId: 'b5', serviceId: 's25', date: w2ago, time: '10:00', status: 'completed', totalAmount: 55, commission: 1.65, paymentMethod: 'app', createdAt: w2ago },
-  { id: 'r6', customerId: 'u2', businessId: 'b1', serviceId: 's3', date: today, time: '11:00', status: 'confirmed', totalAmount: 40.50, commission: 3.24, paymentMethod: 'card', createdAt: today },
-  { id: 'r7', customerId: 'u3', businessId: 'b5', serviceId: 's27', date: yesterday, time: '15:00', status: 'completed', totalAmount: 80, commission: 2.40, paymentMethod: 'app', createdAt: yesterday },
-  { id: 'r8', customerId: 'u7', businessId: 'b1', serviceId: 's2', date: d2, time: '09:00', status: 'confirmed', totalAmount: 25, commission: 3.75, paymentMethod: 'cash', createdAt: today },
-  { id: 'r9', customerId: 'u8', businessId: 'b1', serviceId: 's5', date: d3, time: '10:00', status: 'confirmed', totalAmount: 120, commission: 9.60, paymentMethod: 'card', createdAt: today },
-  { id: 'r10', customerId: 'u2', businessId: 'b1', serviceId: 's4', date: tomorrow, time: '14:00', status: 'confirmed', totalAmount: 76.50, commission: 6.12, paymentMethod: 'app', createdAt: today },
-  { id: 'r11', customerId: 'u7', businessId: 'b1', serviceId: 's6', date: today, time: '09:00', status: 'checkin', totalAmount: 35, commission: 5.25, paymentMethod: 'cash', createdAt: today },
-  { id: 'r12', customerId: 'u3', businessId: 'b1', serviceId: 's3', date: w1ago, time: '11:00', status: 'completed', totalAmount: 45, commission: 3.60, paymentMethod: 'card', createdAt: w1ago },
+  { id: 'r1', customerId: 'u1', businessId: 'b3', serviceId: 's17', date: today, time: '14:30', status: 'confirmed', totalAmount: 45, commission: 6.75, paymentMethod: 'card', cardBrand: 'Visa', paymentReference: '4242', createdAt: today },
+  { id: 'r2', customerId: 'u1', businessId: 'b2', serviceId: 's11', date: tomorrow, time: '09:00', status: 'confirmed', totalAmount: 85, commission: 12.75, paymentMethod: 'yape', paymentReference: '847291036', createdAt: today },
+  { id: 'r3', customerId: 'u1', businessId: 'b4', serviceId: 's21', date: '2023-10-15', time: '10:00', status: 'completed', totalAmount: 45, commission: 6.75, paymentMethod: 'cash', paymentReference: 'CS-7K2QX', createdAt: '2023-10-15' },
+  { id: 'r4', customerId: 'u1', businessId: 'b1', serviceId: 's3', date: m1ago, time: '11:00', status: 'completed', totalAmount: 45, commission: 3.60, paymentMethod: 'card', cardBrand: 'Visa', paymentReference: '4242', createdAt: m1ago },
+  { id: 'r5', customerId: 'u1', businessId: 'b5', serviceId: 's25', date: w2ago, time: '10:00', status: 'completed', totalAmount: 55, commission: 1.65, paymentMethod: 'plin', paymentReference: '562038174', createdAt: w2ago },
+  { id: 'r6', customerId: 'u2', businessId: 'b1', serviceId: 's3', date: today, time: '11:00', status: 'confirmed', totalAmount: 40.50, commission: 3.24, paymentMethod: 'card', cardBrand: 'Mastercard', paymentReference: '5511', createdAt: today },
+  { id: 'r7', customerId: 'u3', businessId: 'b5', serviceId: 's27', date: yesterday, time: '15:00', status: 'completed', totalAmount: 80, commission: 2.40, paymentMethod: 'yape', paymentReference: '193847562', createdAt: yesterday },
+  { id: 'r8', customerId: 'u7', businessId: 'b1', serviceId: 's2', date: d2, time: '09:00', status: 'confirmed', totalAmount: 25, commission: 3.75, paymentMethod: 'cash', paymentReference: 'CS-3M8VN', createdAt: today },
+  { id: 'r9', customerId: 'u8', businessId: 'b1', serviceId: 's5', date: d3, time: '10:00', status: 'confirmed', totalAmount: 120, commission: 9.60, paymentMethod: 'card', cardBrand: 'Visa', paymentReference: '9900', createdAt: today },
+  { id: 'r10', customerId: 'u2', businessId: 'b1', serviceId: 's4', date: tomorrow, time: '14:00', status: 'confirmed', totalAmount: 76.50, commission: 6.12, paymentMethod: 'plin', paymentReference: '720461839', createdAt: today },
+  { id: 'r11', customerId: 'u7', businessId: 'b1', serviceId: 's6', date: today, time: '09:00', status: 'checkin', totalAmount: 35, commission: 5.25, paymentMethod: 'cash', paymentReference: 'CS-9D4HT', createdAt: today },
+  { id: 'r12', customerId: 'u3', businessId: 'b1', serviceId: 's3', date: w1ago, time: '11:00', status: 'completed', totalAmount: 45, commission: 3.60, paymentMethod: 'card', cardBrand: 'Visa', paymentReference: '1881', createdAt: w1ago },
 ];
 
 export const INITIAL_REVIEWS: Review[] = [
@@ -406,51 +407,53 @@ export const INITIAL_REVIEWS: Review[] = [
     id: 'rv1', reservationId: 'r3', customerId: 'u1', businessId: 'b1',
     rating: 5, comment: 'Excelente servicio. El personal fue muy amable y el acabado del encerado es de otro nivel. ¡Recomendado sin dudarlo!',
     serviceName: 'Lavado Completo', recommend: true, photos: [],
-    sentiment: 'Positivo', reported: false, createdAt: '2024-05-22', isVerified: true,
+    sentiment: 'Positivo', reported: false, createdAt: daysAgo(2), isVerified: true,
   },
   {
     id: 'rv2', reservationId: 'r4', customerId: 'u2', businessId: 'b1',
     rating: 4, comment: 'Muy puntuales con la cita. El lavado básico es bastante completo. Solo faltó un poco más de detalle en las llantas.',
     serviceName: 'Lavado Básico', recommend: true, photos: [],
-    sentiment: 'Positivo', reported: false, createdAt: '2024-05-15', isVerified: true,
+    sentiment: 'Positivo', reported: false, createdAt: daysAgo(9), isVerified: true,
   },
   {
     id: 'rv3', reservationId: 'r12', customerId: 'u3', businessId: 'b1',
     rating: 5, comment: 'Excelente servicio. El personal fue muy detallista con el interior del vehículo. Definitivamente volveré la próxima semana.',
     serviceName: 'Lavado Completo', recommend: true, photos: [],
     response: '¡Gracias por tu comentario, Pedro! Nos alegra mucho que hayas quedado satisfecho. Te esperamos pronto.',
-    sentiment: 'Positivo', reported: false, createdAt: '2024-05-20', isVerified: true,
+    respondedAt: daysAgo(3),
+    sentiment: 'Positivo', reported: false, createdAt: daysAgo(4), isVerified: true,
   },
   {
     id: 'rv4', reservationId: 'r4', customerId: 'u8', businessId: 'b1',
     rating: 4, comment: 'Muy buen lavado, aunque tardaron 15 minutos más de lo acordado. El resultado final vale la pena, el auto quedó impecable.',
     serviceName: 'Lavado de Salón', recommend: true, photos: [],
     response: '¡Gracias por tu comentario, Valeria! Trabajamos para mejorar nuestros tiempos. Te compensamos con 10% de descuento en tu próxima visita.',
-    sentiment: 'Positivo', reported: false, createdAt: '2024-05-19', isVerified: true,
+    respondedAt: daysAgo(4),
+    sentiment: 'Positivo', reported: false, createdAt: daysAgo(5), isVerified: true,
   },
   {
     id: 'rv5', reservationId: 'r3', customerId: 'u7', businessId: 'b1',
     rating: 2, comment: 'No secaron bien los espejos y quedaron manchas de agua. Esperaba más por el precio. La próxima vez lo pensaré mejor.',
     serviceName: 'Lavado Express', recommend: false, photos: [],
-    sentiment: 'Crítico', reported: false, createdAt: '2024-05-17', isVerified: true,
+    sentiment: 'Crítico', reported: false, createdAt: daysAgo(7), isVerified: true,
   },
   {
     id: 'rv6', reservationId: 'r4', customerId: 'u1', businessId: 'b1',
     rating: 3, comment: 'Servicio promedio. Ni bueno ni malo, cumplieron con lo básico. El precio es justo para lo que ofrecen.',
     serviceName: 'Lavado Exterior', recommend: false, photos: [],
-    sentiment: 'Neutral', reported: false, createdAt: '2024-05-14', isVerified: false,
+    sentiment: 'Neutral', reported: false, createdAt: daysAgo(10), isVerified: false,
   },
   {
     id: 'rv7', reservationId: 'r7', customerId: 'u3', businessId: 'b5',
     rating: 5, comment: 'Increíble detallado exterior. La pintura quedó como nueva después del clay bar y la corrección. Vale cada centavo.',
     serviceName: 'Detallado Exterior', recommend: true, photos: [],
-    sentiment: 'Positivo', reported: false, createdAt: '2024-05-18', isVerified: true,
+    sentiment: 'Positivo', reported: false, createdAt: daysAgo(6), isVerified: true,
   },
   {
     id: 'rv8', reservationId: 'r6', customerId: 'u2', businessId: 'b2',
     rating: 4, comment: 'Me gustó mucho el enfoque ecológico. Precios razonables y personal atento. El encerado quedó perfecto.',
     serviceName: 'Lavado Premium', recommend: true, photos: [],
-    sentiment: 'Positivo', reported: false, createdAt: '2024-05-21', isVerified: true,
+    sentiment: 'Positivo', reported: false, createdAt: daysAgo(3), isVerified: true,
   },
 ];
 

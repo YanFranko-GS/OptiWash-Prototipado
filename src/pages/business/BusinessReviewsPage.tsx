@@ -3,7 +3,7 @@ import { Download, Search, MessageSquare, Flag, ChevronDown } from 'lucide-react
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
 import { Button, Modal, Textarea, RatingStars, Badge, Card } from '../../components/ui';
-import { downloadCSV, cn } from '../../utils';
+import { downloadCSV, cn, formatRelativeTime } from '../../utils';
 
 const SENTIMENT_COLOR: Record<string, 'green' | 'gray' | 'red'> = {
   Positivo: 'green', Neutral: 'gray', 'Critico': 'red',
@@ -17,6 +17,8 @@ const BusinessReviewsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [respondId, setRespondId] = useState<string | null>(null);
   const [response, setResponse] = useState('');
+  const [page, setPage] = useState(1);
+  const itemsPerPage = 5;
 
   if (!business) return null;
 
@@ -40,9 +42,12 @@ const BusinessReviewsPage: React.FC = () => {
     return r.rating === Number(filter) && matchSearch;
   });
 
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  const paginated = [...filtered].slice((page - 1) * itemsPerPage, page * itemsPerPage);
+
   const handleRespond = () => {
     if (!respondId || !response.trim()) { toast.error('Escribe una respuesta'); return; }
-    updateReview(respondId, { response: response.trim() });
+    updateReview(respondId, { response: response.trim(), respondedAt: new Date().toISOString() });
     toast.success('Respuesta enviada');
     setRespondId(null); setResponse('');
   };
@@ -155,7 +160,7 @@ const BusinessReviewsPage: React.FC = () => {
         {filtered.length === 0 ? (
           <p className="text-sm text-gray-400 text-center py-8">No hay reseñas que coincidan con el filtro.</p>
         ) : (
-          filtered.map(review => {
+          paginated.map(review => {
             const { users } = useStore.getState();
             const reviewer = users.find(u => u.id === review.customerId);
             return (
@@ -176,12 +181,12 @@ const BusinessReviewsPage: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs text-gray-400">Hace 2 horas</span>
+                  <span className="text-xs text-gray-400">{formatRelativeTime(review.createdAt)}</span>
                 </div>
                 <p className="text-sm text-gray-600 mt-2.5">{review.comment}</p>
                 {review.response ? (
                   <div className="mt-2.5 ml-2 pl-3 border-l-2 border-blue-200 bg-gray-50 rounded-lg p-2.5">
-                    <p className="text-xs font-bold text-gray-700">Tu Respuesta <span className="text-gray-400 font-normal">Hace 1 dia</span></p>
+                    <p className="text-xs font-bold text-gray-700">Tu Respuesta <span className="text-gray-400 font-normal">{review.respondedAt ? formatRelativeTime(review.respondedAt) : ''}</span></p>
                     <p className="text-xs text-gray-500 italic mt-0.5">{review.response}</p>
                   </div>
                 ) : (
@@ -202,10 +207,10 @@ const BusinessReviewsPage: React.FC = () => {
       </div>
 
       <div className="flex items-center justify-between text-sm text-gray-400">
-        <span>Mostrando {filtered.length} de {reviews.length} reseñas totales</span>
+        <span>Mostrando {paginated.length} de {filtered.length} reseñas totales</span>
         <div className="flex gap-2">
-          <button disabled className="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-300 cursor-not-allowed">Anterior</button>
-          <button disabled className="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-300 cursor-not-allowed">Siguiente</button>
+          <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50">Anterior</button>
+          <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50">Siguiente</button>
         </div>
       </div>
 

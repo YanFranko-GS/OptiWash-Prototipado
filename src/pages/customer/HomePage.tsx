@@ -6,8 +6,10 @@ import 'leaflet/dist/leaflet.css';
 import { motion } from 'framer-motion';
 import { Search, SlidersHorizontal, Navigation, Star, CheckCircle2, Car, Droplets, Crown, Zap, Wrench, ShieldCheck, Clock, MapPin, RotateCcw } from 'lucide-react';
 import { useStore } from '../../stores/appStore';
-import { calcDistance, formatDistance, cn } from '../../utils';
+import { calcDistance, formatDistance, cn, handleImgError } from '../../utils';
 import { Skeleton } from '../../components/ui';
+import { usePageLoad } from '../../hooks/usePageLoad';
+import { BusinessCardSkeleton } from '../../components/SkeletonScreens';
 import type { Business } from '../../types';
 
 // Fix Leaflet icons
@@ -41,13 +43,35 @@ const DEFAULT_LNG = -77.0289;
 const BusinessBottomCard: React.FC<{ business: Business; distance: number }> = ({ business, distance }) => {
   const navigate = useNavigate();
   const minPrice = Math.min(...business.services.filter(s => s.isActive).map(s => s.price));
+  const activeCount = business.services.filter(s => s.isActive).length;
+
+  // Calcula el próximo horario disponible hoy o mañana
+  const nextSlot = useMemo(() => {
+    const DAY_NAMES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+    const now = new Date();
+    for (let offset = 0; offset <= 1; offset++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() + offset);
+      const dayName = DAY_NAMES[d.getDay()];
+      const sched = business.schedule.find(s => s.day === dayName);
+      if (!sched || sched.closed) continue;
+      const [openH, openM] = sched.open.split(':').map(Number);
+      const [closeH] = sched.close.split(':').map(Number);
+      const startH = offset === 0 ? Math.max(openH, now.getHours() + 1) : openH;
+      if (startH < closeH) {
+        const label = offset === 0 ? 'Hoy' : 'Mañana';
+        return `${label} ${String(startH).padStart(2,'0')}:${String(openM).padStart(2,'0')}`;
+      }
+    }
+    return null;
+  }, [business.schedule]);
 
   return (
     <motion.div initial={{ y: 80, opacity: 0 }} animate={{ y: 0, opacity: 1 }}
       className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
       <div className="p-4">
         <div className="flex gap-3">
-          <img src={business.photos[0]} alt={business.name}
+          <img onError={handleImgError} src={business.photos[0]} alt={business.name}
             className="w-20 h-20 rounded-xl object-cover shrink-0 bg-gray-100" />
           <div className="flex-1 min-w-0">
             <div className="flex items-start justify-between gap-1">
@@ -75,7 +99,11 @@ const BusinessBottomCard: React.FC<{ business: Business; distance: number }> = (
       {/* Bottom strip */}
       <div className="bg-gray-50 px-4 py-2.5 flex items-center justify-between border-t border-gray-100">
         <div className="flex items-center gap-1.5 text-xs text-gray-500">
-          <Clock size={12} /> Próxima cita: Hoy 4:00 PM
+          {nextSlot ? (
+            <><Clock size={12} className="text-[#2563EB]" /> Próximo: <span className="font-semibold text-gray-700">{nextSlot}</span></>
+          ) : (
+            <><Clock size={12} /> {activeCount} servicio{activeCount !== 1 ? 's' : ''} disponible{activeCount !== 1 ? 's' : ''}</>
+          )}
         </div>
         {business.membership !== 'free' && (
           <span className="bg-gray-100 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded-full border border-gray-200 flex items-center gap-1">
@@ -93,8 +121,6 @@ const BusinessBottomCard: React.FC<{ business: Business; distance: number }> = (
     </motion.div>
   );
 };
-
-// Filter chips (PDF page 5)
 const FILTER_TYPES = ['Básico', 'Completo', 'Tapicería', 'Motor', 'Premium'];
 const FILTER_TYPE_ICONS: Record<string, React.ElementType> = {
   'Básico': Car, 'Completo': Droplets, 'Tapicería': Wrench, 'Motor': Zap, 'Premium': Crown,
@@ -385,6 +411,13 @@ const HomePage: React.FC = () => {
               distance={calcDistance(userLat, userLng, selectedBiz.lat, selectedBiz.lng)}
             />
           </motion.div>
+        )}
+        {loading && (
+          <div className="absolute bottom-4 left-4 right-4 z-10 bg-white rounded-2xl p-4 shadow-lg">
+            <div className="flex gap-3 items-center">
+              <BusinessCardSkeleton />
+            </div>
+          </div>
         )}
 
         {/* Compass button */}

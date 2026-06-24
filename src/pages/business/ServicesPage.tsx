@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Search, Filter, Download, Plus, GripVertical, Edit2, Trash2, X } from 'lucide-react';
+import { Search, Filter, Download, Plus, GripVertical, Edit2, Trash2, X, Wrench, EyeOff, Tag, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
-import { Button, Input, Textarea, Modal, Toggle, Card, EmptyState } from '../../components/ui';
-import { downloadCSV, cn } from '../../utils';
+import { Button, Input, Textarea, Modal, Toggle, Card, EmptyState, Badge } from '../../components/ui';
+import { downloadCSV, cn, formatCurrency } from '../../utils';
+import { useApiCall } from '../../hooks/useApiCall';
 import type { Service, ServiceCategory } from '../../types';
 
 const CATEGORIES: ServiceCategory[] = ['Lavado', 'Detallado', 'Especial', 'Otros'];
@@ -26,6 +27,11 @@ const ServicesPage: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editService, setEditService] = useState<Service | null>(null);
   const [search, setSearch] = useState('');
+  const [filterCategory, setFilterCategory] = useState<string>('all');
+  const [page, setPage] = useState(1);
+  const itemsPerPage = 10;
+
+  const { run: runSave, loading: saving } = useApiCall<void>();
 
   const { register, handleSubmit, reset, setValue, watch, formState: { errors, isSubmitting } } = useForm({
     resolver: zodResolver(serviceSchema),
@@ -34,10 +40,17 @@ const ServicesPage: React.FC = () => {
 
   if (!business) return null;
 
-  const filtered = business.services.filter(s => s.name.toLowerCase().includes(search.toLowerCase()));
+  const filtered = business.services.filter(s => {
+    const matchesSearch = s.name.toLowerCase().includes(search.toLowerCase());
+    const matchesCategory = filterCategory === 'all' || s.category === filterCategory;
+    return matchesSearch && matchesCategory;
+  });
   const activeCount = business.services.filter(s => s.isActive).length;
   const inactiveCount = business.services.length - activeCount;
   const categoriesCount = new Set(business.services.map(s => s.category)).size;
+  
+  const totalPages = Math.ceil(filtered.length / itemsPerPage);
+  const paginated = [...filtered].sort((a,b) => a.order - b.order).slice((page - 1) * itemsPerPage, page * itemsPerPage);
 
   const openNew = () => {
     setEditService(null);
@@ -54,20 +67,25 @@ const ServicesPage: React.FC = () => {
   };
 
   const onSubmit = handleSubmit(data => {
-    if (editService) {
-      const updated = business.services.map(s => s.id === editService.id ? { ...s, ...data, isActive: data.activateNow } : s);
-      updateBusiness(business.id, { services: updated });
-      toast.success('Servicio actualizado');
-    } else {
-      const newService: Service = {
-        id: `s${Date.now()}`, name: data.name, description: data.description,
-        price: data.price, duration: data.duration, category: data.category,
-        isActive: data.activateNow, order: business.services.length + 1,
-      };
-      updateBusiness(business.id, { services: [...business.services, newService] });
-      toast.success('Servicio creado');
-    }
-    setModalOpen(false);
+    runSave(
+      () => {
+        if (editService) {
+          const updated = business.services.map(s => s.id === editService.id ? { ...s, ...data, isActive: data.activateNow } : s);
+          updateBusiness(business.id, { services: updated });
+        } else {
+          const newService: Service = {
+            id: `s${Date.now()}`, name: data.name, description: data.description,
+            price: data.price, duration: data.duration, category: data.category,
+            isActive: data.activateNow, order: business.services.length + 1,
+          };
+          updateBusiness(business.id, { services: [...business.services, newService] });
+        }
+        setModalOpen(false);
+      },
+      { loadingMsg: editService ? 'Actualizando servicio…' : 'Creando servicio…',
+        successMsg: editService ? 'Servicio actualizado' : 'Servicio creado',
+        minMs: 750 }
+    );
   });
 
   const toggleActive = (id: string, current: boolean) => {
@@ -97,15 +115,21 @@ const ServicesPage: React.FC = () => {
 
       <div className="grid grid-cols-3 gap-4">
         <Card className="p-4 flex items-center gap-3">
-          <div className="w-10 h-10 bg-[#EFF6FF] rounded-xl flex items-center justify-center">🔧</div>
-          <div><p className="text-xs text-gray-400">Servicios Totales</p><p className="text-xl font-extrabold text-gray-900">{business.services.length}</p></div>
+          <div className="w-10 h-10 bg-[#EFF6FF] rounded-xl flex items-center justify-center">
+            <Wrench size={18} className="text-[#2563EB]" />
+          </div>
+          <div><p className="text-xs text-gray-400">Totales</p><p className="text-xl font-extrabold text-gray-900">{business.services.length}</p></div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
-          <div className="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center">🚫</div>
-          <div><p className="text-xs text-gray-400">Servicios Inactivos</p><p className="text-xl font-extrabold text-gray-900">{inactiveCount}</p></div>
+          <div className="w-10 h-10 bg-red-50 rounded-xl flex items-center justify-center">
+            <EyeOff size={18} className="text-red-400" />
+          </div>
+          <div><p className="text-xs text-gray-400">Inactivos</p><p className="text-xl font-extrabold text-gray-900">{inactiveCount}</p></div>
         </Card>
         <Card className="p-4 flex items-center gap-3">
-          <div className="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center">🏷</div>
+          <div className="w-10 h-10 bg-purple-50 rounded-xl flex items-center justify-center">
+            <Tag size={18} className="text-purple-500" />
+          </div>
           <div><p className="text-xs text-gray-400">Categorías</p><p className="text-xl font-extrabold text-gray-900">{categoriesCount}</p></div>
         </Card>
       </div>
@@ -116,7 +140,10 @@ const ServicesPage: React.FC = () => {
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar servicio..."
             className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30" />
         </div>
-        <Button variant="outline" size="sm" className="rounded-xl gap-1.5"><Filter size={14} /> Filtrar</Button>
+        <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} className="text-sm font-semibold border border-gray-200 text-gray-700 rounded-xl px-3 py-2 bg-white outline-none focus:ring-2 focus:ring-[#2563EB]/30">
+          <option value="all">Todas las categorías</option>
+          {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
         <Button variant="outline" size="sm" className="rounded-xl gap-1.5" onClick={handleExport}><Download size={14} /> Exportar</Button>
       </div>
 
@@ -136,19 +163,24 @@ const ServicesPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {filtered.sort((a,b) => a.order - b.order).map(svc => (
+              {paginated.map(svc => (
                 <tr key={svc.id} className="hover:bg-gray-50">
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <GripVertical size={14} className="text-gray-300" />
-                      <div>
-                        <p className="font-semibold text-gray-800">{svc.name}</p>
-                        <p className="text-xs text-gray-400">{svc.description.slice(0, 40)}{svc.description.length > 40 ? '...' : ''}</p>
+                    <div>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-semibold text-gray-800">{svc.name}</p>
+                          <Badge color={svc.category === 'Lavado' ? 'blue' : svc.category === 'Detallado' ? 'purple' : svc.category === 'Especial' ? 'green' : 'gray'} className="text-[9px]">{svc.category}</Badge>
+                        </div>
+                        <p className="text-xs text-gray-400">{svc.description.slice(0, 45)}{svc.description.length > 45 ? '…' : ''}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-bold text-[#2563EB]">S/ {svc.price.toFixed(2)}</td>
-                  <td className="px-4 py-3 text-gray-600">⏱ {svc.duration} min</td>
+                  <td className="px-4 py-3 font-bold text-[#2563EB]">{formatCurrency(svc.price)}</td>
+                  <td className="px-4 py-3 text-gray-600">
+                    <span className="flex items-center gap-1.5"><Clock size={12} className="text-gray-400" />{svc.duration} min</span>
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <Toggle checked={svc.isActive} onChange={() => toggleActive(svc.id, svc.isActive)} />
@@ -166,10 +198,10 @@ const ServicesPage: React.FC = () => {
             </tbody>
           </table>
           <div className="px-4 py-3 text-xs text-gray-400 flex items-center justify-between border-t border-gray-100">
-            <span>Mostrando {filtered.length} servicios registrados</span>
+            <span>Mostrando {paginated.length} de {filtered.length} servicios</span>
             <div className="flex gap-2">
-              <button disabled className="px-3 py-1 border border-gray-200 rounded-lg text-gray-300 cursor-not-allowed">Anterior</button>
-              <button disabled className="px-3 py-1 border border-gray-200 rounded-lg text-gray-300 cursor-not-allowed">Siguiente</button>
+              <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-3 py-1 border border-gray-200 rounded-lg text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50">Anterior</button>
+              <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="px-3 py-1 border border-gray-200 rounded-lg text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50">Siguiente</button>
             </div>
           </div>
         </Card>
@@ -211,7 +243,7 @@ const ServicesPage: React.FC = () => {
 
             <div className="flex gap-3 pt-2 border-t border-gray-100 mt-2">
               <Button type="button" variant="outline" onClick={() => setModalOpen(false)} className="flex-1 rounded-xl">Cancelar</Button>
-              <Button type="submit" variant="primary" loading={isSubmitting} className="flex-1 rounded-xl">Guardar Servicio</Button>
+              <Button type="submit" variant="primary" loading={saving || isSubmitting} disabled={saving} className="flex-1 rounded-xl">Guardar Servicio</Button>
             </div>
           </form>
         </div>

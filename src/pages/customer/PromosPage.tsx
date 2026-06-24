@@ -1,23 +1,139 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Gift, Copy, Share2, TrendingUp, Clock, Ticket, Star, CheckCircle2, ChevronRight, History, Users, Zap, Tag, CalendarCheck, Droplets, Trophy, ArrowRight } from 'lucide-react';
-import { motion } from 'framer-motion';
+import {
+  Gift, Copy, Share2, TrendingUp, Clock, Ticket, Star,
+  CheckCircle2, History, Users, Zap, Tag, Droplets,
+  Trophy, ArrowRight, Sparkles, ChevronRight, Crown,
+  Flame, Timer, BadgePercent
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
-import { formatCountdown, formatCurrency, cn, getMockNotifications } from '../../utils';
-import { Badge, NotificationsDropdown, Modal, EmptyState, Card, Button } from '../../components/ui';
+import { formatCountdown, formatCurrency, cn, getMockNotifications, handleImgError, formatDateLabel } from '../../utils';
+import { Badge, NotificationsDropdown, Modal, EmptyState, Button } from '../../components/ui';
+import { usePageLoad } from '../../hooks/usePageLoad';
+import { Skeleton } from '../../components/ui';
 
-const ACTIVE_COUPONS = [
-  { code: 'CLEAN20', title: '20% OFF', desc: 'En cualquier lavado exterior', daysLeft: 2, color: 'from-[#2563EB] to-[#7C3AED]' },
-  { code: 'PROWEEK', title: 'S/ 15.00', desc: 'Descuento directo en siguiente visita', daysLeft: 5, color: 'from-emerald-500 to-teal-600' },
-  { code: 'NEWUSER', title: '1er lavado', desc: 'Lavado básico gratis (hasta S/25)', daysLeft: 30, color: 'from-orange-500 to-pink-500' },
+// ─── Datos de cupones ────────────────────────────────────────────────────────
+
+interface Coupon {
+  code: string;
+  title: string;
+  subtitle: string;
+  desc: string;
+  daysLeft: number;
+  gradient: string;
+  accent: string;
+  badge?: string;
+}
+
+const ACTIVE_COUPONS: Coupon[] = [
+  {
+    code: 'CLEAN20',
+    title: '20%',
+    subtitle: 'DESCUENTO',
+    desc: 'En cualquier lavado exterior',
+    daysLeft: 2,
+    gradient: 'from-[#1D4ED8] via-[#2563EB] to-[#7C3AED]',
+    accent: 'bg-[#7C3AED]',
+    badge: 'Por vencer',
+  },
+  {
+    code: 'PROWEEK',
+    title: 'S/15',
+    subtitle: 'GRATIS',
+    desc: 'Descuento directo en siguiente visita',
+    daysLeft: 5,
+    gradient: 'from-emerald-500 via-teal-500 to-cyan-600',
+    accent: 'bg-cyan-600',
+  },
+  {
+    code: 'NEWUSER',
+    title: '1er',
+    subtitle: 'LAVADO',
+    desc: 'Lavado básico gratis hasta S/ 25',
+    daysLeft: 30,
+    gradient: 'from-orange-500 via-rose-500 to-pink-600',
+    accent: 'bg-pink-600',
+    badge: 'Bienvenida',
+  },
 ];
 
-const HOW_IT_WORKS = [
-  { icon: Gift, title: 'Comparte tu código', desc: 'Envíalo a amigos que no usen CleanSpot aún.' },
-  { icon: Users, title: 'Ellos se registran', desc: 'Tu amigo crea una cuenta con tu código de referido.' },
-  { icon: Trophy, title: 'Tú ganas S/10', desc: 'El crédito se aplica en tu siguiente reserva.' },
-];
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function getUrgencyLevel(daysLeft: number): 'critical' | 'soon' | 'ok' {
+  if (daysLeft <= 1) return 'critical';
+  if (daysLeft <= 3) return 'soon';
+  return 'ok';
+}
+
+// ─── Sub-componentes ─────────────────────────────────────────────────────────
+
+const CouponCard: React.FC<{ coupon: Coupon; copied: boolean; onCopy: () => void; index: number }> = ({ coupon, copied, onCopy, index }) => {
+  const urgency = getUrgencyLevel(coupon.daysLeft);
+  return (
+    <motion.div key={coupon.code}
+      initial={{ opacity: 0, y: 16, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ delay: index * 0.08, type: 'spring', stiffness: 220, damping: 20 }}
+      className="relative flex rounded-2xl overflow-hidden shadow-md">
+
+      {/* Left — discount display */}
+      <div className={cn('bg-gradient-to-br flex flex-col items-center justify-center px-5 py-5 min-w-[96px] relative', coupon.gradient)}>
+        {coupon.badge && (
+          <span className="absolute top-2 left-1/2 -translate-x-1/2 bg-white/25 text-white text-[8px] font-extrabold px-2 py-0.5 rounded-full tracking-wide whitespace-nowrap">
+            {coupon.badge}
+          </span>
+        )}
+        <p className="text-3xl font-black text-white leading-none mt-3">{coupon.title}</p>
+        <p className="text-[9px] font-extrabold text-white/80 tracking-widest mt-0.5">{coupon.subtitle}</p>
+
+        {/* Perforation dots */}
+        <div className="absolute right-0 top-0 bottom-0 flex flex-col items-center justify-around py-1.5">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div key={i} className="w-2.5 h-2.5 rounded-full bg-gray-50 -mr-1.5" />
+          ))}
+        </div>
+      </div>
+
+      {/* Right — info + code + copy */}
+      <div className="flex-1 bg-white px-4 py-3.5 flex flex-col justify-between min-w-0">
+        <div>
+          <p className="font-bold text-gray-900 text-sm leading-tight">{coupon.desc}</p>
+          <p className={cn('text-xs font-semibold mt-1.5 flex items-center gap-1',
+            urgency === 'critical' ? 'text-red-500' :
+            urgency === 'soon' ? 'text-amber-500' : 'text-gray-400')}>
+            <Clock size={10} />
+            {urgency === 'critical' ? '¡Último día!' :
+             urgency === 'soon' ? `Vence en ${coupon.daysLeft} días` :
+             `Válido ${coupon.daysLeft} días más`}
+          </p>
+        </div>
+        <div className="flex items-center justify-between mt-2.5">
+          <div className="bg-gray-50 rounded-lg px-2.5 py-1.5 border border-dashed border-gray-300">
+            <p className="text-[10px] text-gray-400 font-semibold">CÓDIGO</p>
+            <p className="font-mono font-extrabold text-gray-800 text-sm tracking-wider">{coupon.code}</p>
+          </div>
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={onCopy}
+            className={cn('flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl transition-all',
+              copied ? 'bg-green-500 text-white' : 'bg-gray-900 text-white hover:bg-gray-700')}>
+            {copied ? <><CheckCircle2 size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
+          </motion.button>
+        </div>
+      </div>
+
+      {/* Urgency pulse for critical */}
+      {urgency === 'critical' && (
+        <motion.div animate={{ opacity: [0.5, 0, 0.5] }} transition={{ duration: 2, repeat: Infinity }}
+          className="absolute inset-0 rounded-2xl border-2 border-red-400 pointer-events-none" />
+      )}
+    </motion.div>
+  );
+};
+
+// ─── Main page ────────────────────────────────────────────────────────────────
 
 const PromosPage: React.FC = () => {
   const navigate = useNavigate();
@@ -27,6 +143,7 @@ const PromosPage: React.FC = () => {
   const [notifications, setNotifications] = useState(() => getMockNotifications('customer'));
   const [historyOpen, setHistoryOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const { loading } = usePageLoad(700);
 
   useEffect(() => {
     const interval = setInterval(() => setTick(t => t + 1), 1000);
@@ -36,250 +153,372 @@ const PromosPage: React.FC = () => {
   if (!user) return null;
 
   const handleCopy = (code: string) => {
-    navigator.clipboard?.writeText(code);
-    setCopiedCode(code);
-    toast.success(`Código "${code}" copiado`);
-    setTimeout(() => setCopiedCode(null), 2000);
+    navigator.clipboard?.writeText(code)
+      .then(() => { setCopiedCode(code); toast.success(`Código "${code}" copiado al portapapeles`); setTimeout(() => setCopiedCode(null), 2500); })
+      .catch(() => { toast.info(`Tu código: ${code}`); });
+  };
+
+  const handleShare = () => {
+    const text = `¡Úsate mi código ${user.referralCode} en OptiWash y ambos ganamos S/ 10 en tu primer lavado! 🚗✨`;
+    if (navigator.share) {
+      navigator.share({ title: 'OptiWash', text, url: 'https://optiwash.pe' }).catch(() => {});
+    } else {
+      navigator.clipboard?.writeText(text).then(() => toast.success('Enlace copiado para compartir'));
+    }
   };
 
   const handleReserve = (offer: typeof flashOffers[0]) => {
     const business = getBusiness(offer.businessId);
     if (!business) { toast.error('Negocio no disponible'); return; }
-    toast.success(`Aplicando ${offer.discountPct}% OFF en ${business.name}`);
+    toast.success(`¡${offer.discountPct}% OFF aplicado en ${business.name}!`);
     navigate(`/reserve/${business.id}`);
   };
 
   const completedRes = getMyReservations().filter(r => r.status === 'completed');
-  const savedTotal   = completedRes.reduce((s, r) => s + r.totalAmount * (user.membership === 'max' ? 0.20 : user.membership === 'pro' ? 0.10 : 0), 0);
+  const savedTotal   = completedRes.reduce((s, r) =>
+    s + r.totalAmount * (user.membership === 'max' ? 0.20 : user.membership === 'pro' ? 0.10 : 0), 0);
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-8">
+    <div className="min-h-screen bg-gray-50 pb-10">
       {/* Header */}
-      <div className="bg-white border-b border-gray-100 px-4 pt-4 pb-3 flex items-center justify-between">
+      <div className="bg-white border-b border-gray-100 px-4 pt-4 pb-3 flex items-center justify-between sticky top-0 z-20">
         <div className="flex items-center gap-1.5">
           <Droplets size={18} className="text-[#2563EB]" />
           <span className="font-extrabold text-gray-900">CleanSpot</span>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => setHistoryOpen(true)} className="flex items-center gap-1 text-xs font-semibold text-[#2563EB]">
-            <History size={13} /> Historial
+          <button onClick={() => setHistoryOpen(true)}
+            className="flex items-center gap-1 text-xs font-semibold text-[#2563EB] bg-blue-50 px-2.5 py-1.5 rounded-full">
+            <History size={12} /> Historial
           </button>
           <NotificationsDropdown notifications={notifications}
             onMarkAllRead={() => setNotifications(ns => ns.map(n => ({ ...n, read: true })))}
-            onItemClick={(id) => setNotifications(ns => ns.map(n => n.id === id ? { ...n, read: true } : n))} />
-          <div className="w-7 h-7 bg-[#2563EB]/10 rounded-full flex items-center justify-center text-xs font-bold text-[#2563EB]">
-            {user.name.charAt(0)}
-          </div>
+            onItemClick={id => setNotifications(ns => ns.map(n => n.id === id ? { ...n, read: true } : n))} />
         </div>
       </div>
 
-      <div className="px-4 pt-4 space-y-6">
-        {/* Page title */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-xl font-extrabold text-gray-900 flex items-center gap-2">
-              <Gift size={20} className="text-[#2563EB]" /> Promos & Premios
-            </h1>
-            <p className="text-xs text-gray-500 mt-0.5">Descuentos, referidos y ofertas exclusivas</p>
-          </div>
+      {loading ? (
+        <div className="px-4 pt-5 space-y-4">
+          <Skeleton className="h-36 rounded-3xl" />
+          <Skeleton className="h-20 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-40 rounded-2xl" />
         </div>
+      ) : (
+        <div className="px-4 pt-4 space-y-6">
 
-        {/* Savings banner */}
-        {savedTotal > 0 && (
-          <div className="bg-gradient-to-r from-green-500 to-emerald-600 rounded-2xl p-4 text-white flex items-center gap-3">
-            <Trophy size={24} className="shrink-0" />
-            <div>
-              <p className="font-extrabold">¡Has ahorrado {formatCurrency(savedTotal)}!</p>
-              <p className="text-xs opacity-80">Gracias a tu plan {user.membership.toUpperCase()} y descuentos acumulados.</p>
-            </div>
-          </div>
-        )}
+          {/* ── HERO ─────────────────────────────────────────────────────── */}
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+            className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0A1628] via-[#0F2555] to-[#1D4ED8] p-5 pt-6">
+            {/* bg decoration */}
+            <div className="absolute inset-0 opacity-10"
+              style={{ backgroundImage: 'radial-gradient(circle, white 1px, transparent 1px)', backgroundSize: '18px 18px' }} />
+            <div className="absolute -top-8 -right-8 w-40 h-40 rounded-full bg-white/5" />
+            <div className="absolute -bottom-10 -left-10 w-56 h-56 rounded-full bg-white/5" />
 
-        {/* Active coupons */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-extrabold text-gray-900 flex items-center gap-2"><Ticket size={16} className="text-[#2563EB]" /> Tus Cupones Activos</h2>
-            <Badge color="green">{ACTIVE_COUPONS.length} disponibles</Badge>
-          </div>
-          <div className="space-y-3">
-            {ACTIVE_COUPONS.map((coupon, i) => (
-              <motion.div key={coupon.code} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.06 }}
-                className={cn('bg-gradient-to-r rounded-2xl p-4 text-white relative overflow-hidden', coupon.color)}>
-                {/* Decorative circles */}
-                <div className="absolute -right-6 top-1/2 -translate-y-1/2 w-24 h-24 bg-white/10 rounded-full" />
-                <div className="absolute -right-2 top-1/2 -translate-y-1/2 w-14 h-14 bg-white/10 rounded-full" />
-                <div className="flex items-start justify-between relative z-10">
-                  <div>
-                    <Badge className="bg-white/20 text-white border-0 mb-1.5 text-[10px]">{coupon.code}</Badge>
-                    <p className="text-2xl font-extrabold">{coupon.title}</p>
-                    <p className="text-xs opacity-80 mt-0.5">{coupon.desc}</p>
-                    <p className="text-xs opacity-70 mt-2 flex items-center gap-1">
-                      <Clock size={10} /> Vence en {coupon.daysLeft} día{coupon.daysLeft !== 1 ? 's' : ''}
-                    </p>
+            <div className="relative z-10">
+              <div className="flex items-start justify-between">
+                <div>
+                  <div className="flex items-center gap-2 mb-2">
+                    <Sparkles size={14} className="text-yellow-400" />
+                    <span className="text-yellow-400 text-xs font-extrabold tracking-wide uppercase">Promos & Premios</span>
                   </div>
-                  <button onClick={() => handleCopy(coupon.code)}
-                    className="w-8 h-8 bg-white/20 rounded-xl flex items-center justify-center hover:bg-white/30 shrink-0">
-                    {copiedCode === coupon.code ? <CheckCircle2 size={15} /> : <Copy size={15} />}
-                  </button>
+                  <h1 className="text-2xl font-black text-white leading-tight">
+                    Hola, {user.name.split(' ')[0]} 👋
+                  </h1>
+                  <p className="text-blue-200 text-sm mt-0.5">Tienes <span className="text-white font-extrabold">{ACTIVE_COUPONS.length} cupones</span> disponibles</p>
                 </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-
-        {/* Referral section */}
-        <div className="bg-[#EFF6FF] rounded-2xl p-4 border border-[#BFDBFE]">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm">
-              <Gift size={18} className="text-[#2563EB]" />
-            </div>
-            <div>
-              <h2 className="font-extrabold text-gray-900">Recomienda y Gana</h2>
-              <p className="text-xs text-gray-500">Gana S/10 por cada amigo que se una</p>
-            </div>
-          </div>
-
-          {/* How it works */}
-          <div className="grid grid-cols-3 gap-2 mb-4">
-            {HOW_IT_WORKS.map((step, i) => (
-              <div key={i} className="bg-white rounded-xl p-2.5 text-center">
-                <div className="w-8 h-8 bg-[#EFF6FF] rounded-lg flex items-center justify-center mx-auto mb-1.5">
-                  <step.icon size={14} className="text-[#2563EB]" />
+                <div className="bg-white/10 backdrop-blur rounded-2xl px-3 py-2.5 text-center">
+                  <p className="text-yellow-400 text-xl font-extrabold">{user.membership === 'max' ? '20%' : user.membership === 'pro' ? '10%' : '0%'}</p>
+                  <p className="text-[9px] text-white/70 font-bold uppercase tracking-wide">Descuento<br/>tu plan</p>
                 </div>
-                <p className="text-[10px] font-bold text-gray-800 leading-tight">{step.title}</p>
-                <p className="text-[10px] text-gray-400 mt-0.5 leading-tight hidden sm:block">{step.desc}</p>
               </div>
-            ))}
-          </div>
 
-          <div className="bg-white rounded-2xl border-2 border-dashed border-[#BFDBFE] p-3 flex items-center justify-between mb-3">
-            <div>
-              <p className="text-[10px] text-gray-400 font-semibold uppercase">Tu código personal</p>
-              <p className="text-xl font-extrabold text-[#2563EB] tracking-widest">{user.referralCode}</p>
+              {/* Stats row */}
+              <div className="flex gap-2 mt-4">
+                <div className="flex-1 bg-white/10 rounded-2xl px-3 py-2.5">
+                  <p className="text-white text-base font-extrabold">{formatCurrency(savedTotal)}</p>
+                  <p className="text-[10px] text-white/60 font-semibold">Ahorrado</p>
+                </div>
+                <div className="flex-1 bg-white/10 rounded-2xl px-3 py-2.5">
+                  <p className="text-white text-base font-extrabold">{completedRes.length * 25}</p>
+                  <p className="text-[10px] text-white/60 font-semibold">Puntos</p>
+                </div>
+                <div className="flex-1 bg-white/10 rounded-2xl px-3 py-2.5">
+                  <p className="text-white text-base font-extrabold">{completedRes.length}</p>
+                  <p className="text-[10px] text-white/60 font-semibold">Servicios</p>
+                </div>
+              </div>
             </div>
-            <button onClick={() => handleCopy(user.referralCode)}
-              className="flex items-center gap-1.5 bg-[#2563EB] text-white text-xs font-bold px-3 py-2 rounded-xl">
-              {copiedCode === user.referralCode ? <CheckCircle2 size={12} /> : <Copy size={12} />} Copiar
-            </button>
+          </motion.div>
+
+          {/* ── CUPONES ──────────────────────────────────────────────────── */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-extrabold text-gray-900 flex items-center gap-2">
+                <Ticket size={16} className="text-[#2563EB]" /> Tus Cupones
+              </h2>
+              <span className="text-xs text-gray-400">{ACTIVE_COUPONS.length} activos</span>
+            </div>
+            <div className="space-y-3">
+              {ACTIVE_COUPONS.map((coupon, i) => (
+                <CouponCard key={coupon.code} coupon={coupon} index={i}
+                  copied={copiedCode === coupon.code}
+                  onCopy={() => handleCopy(coupon.code)} />
+              ))}
+            </div>
           </div>
 
-          <button onClick={() => { handleCopy(user.referralCode); toast.success('¡Enlace listo para compartir!'); }}
-            className="w-full bg-[#2563EB] text-white rounded-full py-3 font-bold text-sm flex items-center justify-center gap-2 hover:bg-[#1D4ED8]">
-            <Share2 size={15} /> Compartir código
-          </button>
-        </div>
+          {/* ── OFERTAS FLASH ─────────────────────────────────────────────── */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-extrabold text-gray-900 flex items-center gap-2">
+                <Flame size={16} className="text-orange-500" /> Ofertas Flash
+              </h2>
+              <span className="text-xs text-gray-400 flex items-center gap-1"><Tag size={11} /> Lima</span>
+            </div>
 
-        {/* Flash offers */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-extrabold text-gray-900 flex items-center gap-2">
-              <Zap size={16} className="text-orange-500" /> Ofertas Flash
-            </h2>
-            <span className="text-xs text-gray-400 flex items-center gap-1"><Tag size={11} /> Lima, Perú</span>
-          </div>
+            <div className="space-y-4">
+              {flashOffers.map((offer, idx) => {
+                const expired   = new Date(offer.expiresAt) < new Date();
+                const countdown = formatCountdown(offer.expiresAt);
+                const isUrgent  = !expired && (countdown.startsWith('0:') || countdown.startsWith('00:'));
+                const savings   = offer.originalPrice - offer.finalPrice;
 
-          <div className="space-y-3">
-            {flashOffers.map((offer, idx) => {
-              const expired = new Date(offer.expiresAt) < new Date();
-              const urgency  = !expired && formatCountdown(offer.expiresAt).startsWith('0');
-              const borderColors = ['border-red-100', 'border-green-100', 'border-orange-100'];
-              const bgColors     = ['bg-red-50/50', 'bg-green-50/50', 'bg-orange-50/50'];
+                const CARD_ACCENTS = [
+                  { border: 'border-blue-200', badge: 'from-[#2563EB] to-[#7C3AED]', timer: 'bg-blue-50 text-blue-700' },
+                  { border: 'border-green-200', badge: 'from-emerald-500 to-teal-500', timer: 'bg-green-50 text-green-700' },
+                  { border: 'border-orange-200', badge: 'from-orange-500 to-rose-500', timer: 'bg-orange-50 text-orange-700' },
+                  { border: 'border-purple-200', badge: 'from-purple-500 to-pink-500', timer: 'bg-purple-50 text-purple-700' },
+                  { border: 'border-cyan-200', badge: 'from-cyan-500 to-blue-500', timer: 'bg-cyan-50 text-cyan-700' },
+                ];
+                const accent = CARD_ACCENTS[idx % CARD_ACCENTS.length];
 
-              return (
-                <motion.div key={offer.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.07 }}
-                  className={cn('rounded-2xl border-2 overflow-hidden bg-white', borderColors[idx % borderColors.length])}>
-                  {/* Timer header */}
-                  <div className={cn('px-3 py-2 flex items-center justify-between', bgColors[idx % bgColors.length])}>
-                    <span className={cn('text-xs font-bold flex items-center gap-1.5', urgency ? 'text-red-600 animate-pulse' : 'text-gray-500')}>
-                      <Clock size={12} /> Vence en: <span className="font-mono">{expired ? '00:00:00' : formatCountdown(offer.expiresAt)}</span>
-                    </span>
-                    {offer.isBestSeller && (
-                      <span className="bg-red-500 text-white text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <TrendingUp size={9} /> MÁS VENDIDO
-                      </span>
-                    )}
-                  </div>
+                return (
+                  <motion.div key={offer.id}
+                    initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: idx * 0.06, type: 'spring', stiffness: 200, damping: 22 }}
+                    className={cn('bg-white rounded-2xl border-2 overflow-hidden shadow-sm', accent.border, expired && 'opacity-60')}>
 
-                  <div className="p-3 flex items-center gap-3">
-                    <img src={offer.photo} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[10px] text-gray-400 font-bold uppercase">{offer.businessName}</p>
-                      <p className="font-bold text-gray-900 text-sm leading-tight">{offer.serviceTitle}</p>
-                      <div className="flex items-baseline gap-2 mt-0.5">
-                        <span className="text-lg font-extrabold text-[#2563EB]">{offer.discountPct}% OFF</span>
-                        <span className="text-xs text-gray-400 line-through">S/{offer.originalPrice.toFixed(2)}</span>
+                    {/* Photo header */}
+                    <div className="relative h-36 overflow-hidden">
+                      <img onError={handleImgError} src={offer.photo} alt={offer.serviceTitle}
+                        className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+
+                      {/* Discount badge */}
+                      <div className={cn('absolute top-3 left-3 bg-gradient-to-br text-white rounded-2xl px-3 py-1.5', accent.badge)}>
+                        <p className="text-2xl font-black leading-none">{offer.discountPct}%</p>
+                        <p className="text-[9px] font-extrabold tracking-widest opacity-90">DESCUENTO</p>
                       </div>
-                      <p className="text-sm font-extrabold text-gray-800">S/ {offer.finalPrice.toFixed(2)}</p>
+
+                      {/* Best seller badge */}
+                      {offer.isBestSeller && (
+                        <div className="absolute top-3 right-3 bg-gradient-to-r from-amber-400 to-orange-400 text-white text-[9px] font-extrabold px-2.5 py-1 rounded-full flex items-center gap-1">
+                          <TrendingUp size={9} /> MÁS PEDIDO
+                        </div>
+                      )}
+
+                      {/* Bottom overlay: business name + service */}
+                      <div className="absolute bottom-0 left-0 right-0 p-3">
+                        <p className="text-[10px] text-white/70 font-bold uppercase tracking-wide">{offer.businessName}</p>
+                        <p className="text-white font-extrabold text-sm leading-tight">{offer.serviceTitle}</p>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="px-3 pb-3 flex items-center justify-between">
-                    <div className="flex items-center -space-x-1.5">
-                      {[1,2,3].map(i => (
-                        <div key={i} className="w-5 h-5 rounded-full bg-gray-300 border-2 border-white" />
-                      ))}
-                      <span className="text-xs text-gray-400 ml-2">+12 hoy</span>
+                    {/* Timer bar */}
+                    <div className={cn('px-3 py-2 flex items-center justify-between', isUrgent ? 'bg-red-50' : accent.timer)}>
+                      <div className="flex items-center gap-1.5">
+                        <Timer size={12} className={isUrgent ? 'text-red-500' : ''} />
+                        <span className={cn('text-xs font-bold', isUrgent ? 'text-red-600' : '')}>
+                          {expired ? 'Oferta expirada' : `Termina en:`}
+                        </span>
+                        {!expired && (
+                          <span className={cn('font-mono text-xs font-extrabold', isUrgent ? 'text-red-600 animate-pulse' : '')}>
+                            {countdown}
+                          </span>
+                        )}
+                      </div>
+                      {!expired && (
+                        <span className="text-[10px] font-bold text-gray-400">
+                          ¡Ahorra {formatCurrency(savings)}!
+                        </span>
+                      )}
                     </div>
-                    <button onClick={() => handleReserve(offer)} disabled={expired}
-                      className={cn('flex items-center gap-1.5 text-xs font-bold px-4 py-2 rounded-full transition-colors',
-                        expired ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#2563EB] text-white hover:bg-[#1D4ED8]')}>
-                      {expired ? 'Expirado' : <><Zap size={11} /> Reservar</>}
-                    </button>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        </div>
 
-        {/* Disclaimer */}
-        <div className="bg-gray-100 rounded-2xl p-3 text-xs text-gray-500 flex items-start gap-2">
-          <Star size={12} className="text-gray-400 mt-0.5 shrink-0" />
-          <p>Las promociones están sujetas a disponibilidad por sucursal. Los cupones de referidos no son acumulables con ofertas flash. Los precios incluyen IGV.</p>
-        </div>
-
-        {/* Upgrade CTA */}
-        {user.membership === 'free' && (
-          <div className="bg-gradient-to-r from-[#1E3A8A] to-[#2563EB] rounded-2xl p-4 text-white">
-            <div className="flex items-center gap-2 mb-2">
-              <Tag size={18} className="text-yellow-300" />
-              <p className="font-extrabold">Accede a ofertas exclusivas Pro</p>
+                    {/* Price + CTA */}
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                      <div>
+                        <div className="flex items-baseline gap-2">
+                          <span className="text-2xl font-black text-gray-900">{formatCurrency(offer.finalPrice)}</span>
+                          <span className="text-sm text-gray-400 line-through">{formatCurrency(offer.originalPrice)}</span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          {/* Simulated avatars */}
+                          <div className="flex -space-x-1.5">
+                            {['bg-blue-400','bg-green-400','bg-purple-400'].map((c, i) => (
+                              <div key={i} className={cn('w-5 h-5 rounded-full border-2 border-white', c)} />
+                            ))}
+                          </div>
+                          <span className="text-[10px] text-gray-400 font-semibold">+12 reservas hoy</span>
+                        </div>
+                      </div>
+                      <motion.button
+                        whileTap={{ scale: 0.95 }}
+                        onClick={() => handleReserve(offer)}
+                        disabled={expired}
+                        className={cn('flex items-center gap-1.5 font-extrabold text-sm px-5 py-3 rounded-2xl transition-all shrink-0',
+                          expired
+                            ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                            : `bg-gradient-to-r ${accent.badge} text-white shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-transform`)}>
+                        {expired ? 'Expiró' : <><Zap size={14} /> Reservar</>}
+                      </motion.button>
+                    </div>
+                  </motion.div>
+                );
+              })}
             </div>
-            <p className="text-xs opacity-80">Con el plan Pro obtienes acceso anticipado a todas las ofertas flash, además de 10% de descuento permanente.</p>
-            <button onClick={() => navigate('/plans')}
-              className="mt-3 bg-white text-[#2563EB] text-xs font-extrabold px-4 py-2 rounded-full flex items-center gap-1.5">
-              Ver Plan Pro <ArrowRight size={12} />
-            </button>
           </div>
-        )}
 
-        {/* Footer */}
-        <div className="text-center py-3 text-xs text-gray-400">
-          <p>© 2026 CleanSpot Lima · Todos los derechos reservados.</p>
-          <div className="flex justify-center gap-4 mt-1.5"><span>Privacidad</span><span>Términos</span><span>Ayuda</span></div>
+          {/* ── REFERIDOS ────────────────────────────────────────────────── */}
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}
+            className="rounded-3xl overflow-hidden border border-amber-200 bg-gradient-to-br from-amber-50 to-orange-50">
+
+            {/* Header */}
+            <div className="bg-gradient-to-r from-amber-400 to-orange-400 px-5 py-4 flex items-center gap-3">
+              <div className="w-10 h-10 bg-white/25 rounded-2xl flex items-center justify-center shrink-0">
+                <Gift size={20} className="text-white" />
+              </div>
+              <div>
+                <p className="font-extrabold text-white text-base">Recomienda y Gana</p>
+                <p className="text-yellow-100 text-xs">S/ 10 por cada amigo que reserve</p>
+              </div>
+              <Trophy size={28} className="text-yellow-200 ml-auto shrink-0" />
+            </div>
+
+            <div className="px-5 py-4 space-y-4">
+              {/* Steps */}
+              <div className="flex items-stretch gap-0">
+                {[
+                  { icon: Share2, label: 'Comparte', desc: 'Envía tu código a un amigo' },
+                  { icon: Users, label: 'Se registra', desc: 'Tu amigo crea su cuenta' },
+                  { icon: Trophy, label: 'Ambos ganan', desc: 'S/ 10 de crédito para cada uno' },
+                ].map((step, i, arr) => (
+                  <React.Fragment key={i}>
+                    <div className="flex-1 flex flex-col items-center text-center gap-1.5">
+                      <div className="w-9 h-9 bg-amber-100 rounded-2xl flex items-center justify-center">
+                        <step.icon size={15} className="text-amber-600" />
+                      </div>
+                      <p className="text-[11px] font-extrabold text-gray-800">{step.label}</p>
+                      <p className="text-[10px] text-gray-400 leading-tight">{step.desc}</p>
+                    </div>
+                    {i < arr.length - 1 && (
+                      <div className="flex items-center mt-4 px-1">
+                        <ChevronRight size={14} className="text-amber-300" />
+                      </div>
+                    )}
+                  </React.Fragment>
+                ))}
+              </div>
+
+              {/* Code box */}
+              <div className="flex items-center gap-3">
+                <div className="flex-1 bg-white rounded-2xl border-2 border-dashed border-amber-300 px-4 py-3">
+                  <p className="text-[10px] text-amber-600 font-extrabold uppercase tracking-wider mb-0.5">Tu código personal</p>
+                  <p className="font-mono font-extrabold text-xl text-gray-900 tracking-[0.2em]">{user.referralCode}</p>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <motion.button whileTap={{ scale: 0.9 }} onClick={() => handleCopy(user.referralCode)}
+                    className={cn('w-11 h-11 rounded-2xl flex items-center justify-center transition-all',
+                      copiedCode === user.referralCode ? 'bg-green-500' : 'bg-amber-500 hover:bg-amber-600')}>
+                    {copiedCode === user.referralCode
+                      ? <CheckCircle2 size={16} className="text-white" />
+                      : <Copy size={16} className="text-white" />}
+                  </motion.button>
+                  <motion.button whileTap={{ scale: 0.9 }} onClick={handleShare}
+                    className="w-11 h-11 bg-orange-500 hover:bg-orange-600 rounded-2xl flex items-center justify-center transition-all">
+                    <Share2 size={16} className="text-white" />
+                  </motion.button>
+                </div>
+              </div>
+
+              <Button variant="primary" size="full" className="rounded-2xl gap-2 bg-gradient-to-r from-amber-500 to-orange-500 border-0 hover:from-amber-600 hover:to-orange-600"
+                onClick={handleShare}>
+                <Share2 size={15} /> Compartir con un amigo
+              </Button>
+            </div>
+          </motion.div>
+
+          {/* ── UPGRADE CTA ─────────────────────────────────────────────── */}
+          {user.membership === 'free' && (
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25 }}
+              className="relative rounded-3xl overflow-hidden bg-gradient-to-br from-[#0F1F5C] to-[#2563EB] p-5">
+              <div className="absolute -top-6 -right-6 w-32 h-32 rounded-full bg-white/5" />
+              <div className="relative z-10">
+                <div className="flex items-center gap-2 mb-2">
+                  <Crown size={16} className="text-yellow-400" />
+                  <span className="text-yellow-400 text-xs font-extrabold">PLAN PRO</span>
+                </div>
+                <p className="font-extrabold text-white text-lg leading-tight">Accede a más<br/>descuentos exclusivos</p>
+                <div className="mt-3 space-y-1.5 mb-4">
+                  {['10% OFF en todos los servicios','Acceso anticipado a ofertas flash','Cancela hasta 1h antes sin penalización'].map((perk, i) => (
+                    <div key={i} className="flex items-center gap-2 text-xs text-blue-100">
+                      <CheckCircle2 size={12} className="text-green-400 shrink-0" /> {perk}
+                    </div>
+                  ))}
+                </div>
+                <Button className="bg-white text-[#2563EB] hover:bg-blue-50 rounded-2xl gap-2 font-extrabold border-0"
+                  onClick={() => navigate('/plans')}>
+                  Ver Plan Pro <ArrowRight size={14} />
+                </Button>
+              </div>
+            </motion.div>
+          )}
+
+          {/* Disclaimer */}
+          <div className="bg-white rounded-2xl p-3.5 border border-gray-100 flex items-start gap-2.5">
+            <BadgePercent size={14} className="text-gray-400 mt-0.5 shrink-0" />
+            <p className="text-xs text-gray-400 leading-relaxed">
+              Promociones sujetas a disponibilidad por sucursal. Cupones de referidos no acumulables con ofertas flash. Precios incluyen IGV. CleanSpot se reserva el derecho de modificar o cancelar promociones sin previo aviso.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
-      {/* History modal */}
+      {/* ── HISTORY MODAL ─────────────────────────────────────────────────── */}
       <Modal isOpen={historyOpen} onClose={() => setHistoryOpen(false)} title="Historial de promociones" size="sm">
-        <div className="p-6">
+        <div className="p-5">
           {completedRes.length === 0 ? (
-            <EmptyState icon={<History size={24} />} title="Sin historial" desc="Aún no has completado servicios." />
+            <EmptyState icon={<History size={28} className="text-gray-300" />}
+              title="Sin historial" desc="Aún no has completado servicios con descuento." />
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {completedRes.map(res => {
                 const biz = getBusiness(res.businessId);
+                const discount = res.totalAmount * (user.membership === 'max' ? 0.20 : user.membership === 'pro' ? 0.10 : 0);
                 return (
                   <div key={res.id} className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl">
-                    <CheckCircle2 size={16} className="text-green-500 shrink-0" />
+                    <div className="w-8 h-8 bg-green-100 rounded-xl flex items-center justify-center shrink-0">
+                      <CheckCircle2 size={14} className="text-green-600" />
+                    </div>
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-gray-900 truncate">{biz?.name}</p>
-                      <p className="text-xs text-gray-400">{new Date(res.date).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                      <p className="text-xs text-gray-400">{formatDateLabel(res.date)}</p>
                     </div>
-                    <Badge color="green">{formatCurrency(res.totalAmount)}</Badge>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-extrabold text-gray-800">{formatCurrency(res.totalAmount)}</p>
+                      {discount > 0 && (
+                        <p className="text-[10px] text-green-600 font-bold">-{formatCurrency(discount)} ahorrado</p>
+                      )}
+                    </div>
                   </div>
                 );
               })}
+              <div className="pt-2 border-t border-gray-100 flex justify-between items-center">
+                <p className="text-xs font-bold text-gray-500">Total ahorrado con tu plan</p>
+                <p className="text-base font-extrabold text-green-600">{formatCurrency(savedTotal)}</p>
+              </div>
             </div>
           )}
         </div>

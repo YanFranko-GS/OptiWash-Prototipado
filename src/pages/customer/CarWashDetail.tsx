@@ -4,27 +4,31 @@ import { motion } from 'framer-motion';
 import {
   ChevronLeft, Share2, Heart, FileText, Clock, ThumbsUp, Star,
   MapPin, Phone, Mail, CheckCircle2, Droplets, Wrench, ShieldCheck,
-  CreditCard, Banknote, Smartphone, CalendarCheck, ChevronRight,
+  CreditCard, CalendarCheck, ChevronRight,
   Info, Crown, Zap, Car
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
-import { isBusinessOpen, getCloseTime, formatCurrency, cn } from '../../utils';
+import { isBusinessOpen, getCloseTime, formatCurrency, cn, handleImgError, formatRelativeTime } from '../../utils';
+import { usePageLoad } from '../../hooks/usePageLoad';
+import { CarWashDetailSkeleton } from '../../components/SkeletonScreens';
 import { Badge, RatingStars, Button, Card } from '../../components/ui';
-
-const PAYMENT_ICONS: Record<string, React.ElementType> = { cash: Banknote, card: CreditCard, app: Smartphone };
-const PAYMENT_LABELS: Record<string, string> = { cash: 'Efectivo', card: 'Tarjeta', app: 'App' };
+import { PAYMENT_META, PaymentMethodIcon } from '../../components/payments/paymentMeta';
 
 const CarWashDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { getBusiness, getBusinessReviews, getCurrentUser } = useStore();
+  const allUsers = useStore(s => s.users);
   const business = getBusiness(id!);
   const reviews = getBusinessReviews(id!);
   const user = getCurrentUser();
   const [liked, setLiked] = useState(false);
   const [activeTab, setActiveTab] = useState<'servicios' | 'galeria' | 'horarios' | 'resenas'>('servicios');
   const [helpfulIds, setHelpfulIds] = useState<string[]>([]);
+  const { loading } = usePageLoad(650);
+
+  if (loading) return <CarWashDetailSkeleton />;
 
   if (!business) return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 gap-3">
@@ -60,7 +64,7 @@ const CarWashDetailPage: React.FC = () => {
     <div className="min-h-screen bg-white pb-28">
       {/* Cover image */}
       <div className="relative h-60">
-        <img src={business.photos[0]} alt={business.name} className="w-full h-full object-cover" />
+        <img onError={handleImgError} src={business.photos[0]} alt={business.name} className="w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-transparent" />
         <div className="absolute top-0 left-0 right-0 flex items-center justify-between p-4">
           <button onClick={() => navigate(-1)} className="w-9 h-9 bg-white/90 backdrop-blur rounded-full flex items-center justify-center shadow">
@@ -87,7 +91,7 @@ const CarWashDetailPage: React.FC = () => {
       <div className="px-4 -mt-8 relative z-10">
         <div className="w-16 h-16 bg-white rounded-2xl shadow-lg border-2 border-gray-100 flex items-center justify-center overflow-hidden">
           {business.logo
-            ? <img src={business.logo} alt="" className="w-full h-full object-cover" />
+            ? <img onError={handleImgError} src={business.logo} alt="" className="w-full h-full object-cover" />
             : <div className="w-full h-full bg-[#EFF6FF] flex items-center justify-center"><Droplets size={24} className="text-[#2563EB]" /></div>}
         </div>
         {business.isVerified && (
@@ -158,11 +162,15 @@ const CarWashDetailPage: React.FC = () => {
             <div className="w-9 h-9 bg-orange-50 rounded-xl flex items-center justify-center shrink-0">
               <CreditCard size={15} className="text-orange-500" />
             </div>
-            <div>
+            <div className="flex-1 min-w-0">
               <p className="text-[10px] text-gray-400 font-semibold uppercase">Pagos</p>
-              <p className="text-xs font-bold text-gray-800">
-                {business.acceptedPayments.map(p => PAYMENT_LABELS[p]).join(', ')}
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                {business.acceptedPayments.map(p => (
+                  <span key={p} className={cn('inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold', PAYMENT_META[p].soft, PAYMENT_META[p].color)}>
+                    <PaymentMethodIcon method={p} size={10} className={PAYMENT_META[p].color} /> {PAYMENT_META[p].shortLabel}
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         </div>
@@ -309,9 +317,8 @@ const CarWashDetailPage: React.FC = () => {
               ) : (
                 <div className="space-y-4">
                   {reviews.map(review => {
-                    const { users } = useStore.getState();
-                    const reviewer = users.find(u => u.id === review.customerId);
-                    const helpful  = helpfulIds.includes(review.id);
+                    const reviewer  = allUsers.find(u => u.id === review.customerId);
+                    const helpful   = helpfulIds.includes(review.id);
                     return (
                       <div key={review.id} className="border-b border-gray-100 pb-4 last:border-0">
                         <div className="flex items-start justify-between">
@@ -327,15 +334,13 @@ const CarWashDetailPage: React.FC = () => {
                               </div>
                             </div>
                           </div>
-                          <span className="text-xs text-gray-400">
-                            {new Date(review.createdAt).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })}
-                          </span>
+                          <span className="text-xs text-gray-400">{formatRelativeTime(review.createdAt)}</span>
                         </div>
                         <p className="text-sm text-gray-600 mt-2 leading-relaxed">{review.comment}</p>
                         {review.photos.length > 0 && (
                           <div className="flex gap-2 mt-2">
                             {review.photos.map((p, i) => (
-                              <img key={i} src={p} alt="" className="w-20 h-14 rounded-xl object-cover" />
+                              <img onError={handleImgError} key={i} src={p} alt="" className="w-20 h-14 rounded-xl object-cover" />
                             ))}
                           </div>
                         )}
@@ -367,10 +372,12 @@ const CarWashDetailPage: React.FC = () => {
           <p className="text-xl font-extrabold text-gray-900">{formatCurrency(minPrice)}</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => { if(business.phone) { toast.info(`Llamar a ${business.phone}`); } }}
-            className="w-11 h-11 border-2 border-gray-200 rounded-full flex items-center justify-center hover:bg-gray-50">
-            <Phone size={16} className="text-gray-500" />
-          </button>
+          {business.phone && (
+            <a href={`tel:${business.phone.replace(/\D/g, '')}`}
+              className="w-11 h-11 border-2 border-gray-200 rounded-full flex items-center justify-center hover:bg-gray-50">
+              <Phone size={16} className="text-gray-500" />
+            </a>
+          )}
           <Button variant="orange" size="lg" onClick={() => navigate(`/reserve/${business.id}`)} className="px-8 rounded-full">
             Reservar Ahora
           </Button>

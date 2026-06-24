@@ -4,6 +4,10 @@ export type ReservationStatus = 'pending' | 'confirmed' | 'checkin' | 'completed
 export type BusinessStatus = 'pending' | 'approved' | 'suspended';
 export type ServiceCategory = 'Lavado' | 'Detallado' | 'Especial' | 'Otros';
 
+/** Métodos de pago reales del mercado peruano: efectivo, tarjeta, y billeteras móviles Yape/Plin. */
+export type PaymentMethod = 'cash' | 'card' | 'yape' | 'plin';
+export type CardBrand = 'Visa' | 'Mastercard' | 'Amex' | 'Diners';
+
 export interface Vehicle {
   id: string;
   plate: string;
@@ -13,9 +17,11 @@ export interface Vehicle {
 
 export interface SavedPaymentMethod {
   id: string;
-  brand: 'Visa' | 'Mastercard' | 'Amex';
+  brand: CardBrand;
   last4: string;
   expiry: string;
+  holderName?: string;
+  isDefault?: boolean;
 }
 
 export interface BlockedSlot {
@@ -125,7 +131,9 @@ export interface Business {
   cancellationPolicy: string;
   category: string;
   isVerified: boolean;
-  acceptedPayments: ('cash' | 'card' | 'app')[];
+  acceptedPayments: PaymentMethod[];
+  /** Número de celular afiliado a Yape/Plin para recibir pagos por QR (suele ser el mismo de contacto). */
+  walletPhone?: string;
   blockedSlots: BlockedSlot[];
 }
 
@@ -139,7 +147,10 @@ export interface Reservation {
   status: ReservationStatus;
   totalAmount: number;
   commission: number;
-  paymentMethod: 'cash' | 'card' | 'app';
+  paymentMethod: PaymentMethod;
+  /** Número de operación (Yape/Plin), código de presentación (efectivo) o últimos 4 dígitos (tarjeta). */
+  paymentReference?: string;
+  cardBrand?: CardBrand;
   createdAt: string;
   cancelReason?: string;
   cancelledBy?: 'customer' | 'business';
@@ -157,6 +168,7 @@ export interface Review {
   recommend: boolean;
   photos: string[];
   response?: string;
+  respondedAt?: string;
   sentiment: 'Positivo' | 'Neutral' | 'Crítico';
   reported: boolean;
   createdAt: string;

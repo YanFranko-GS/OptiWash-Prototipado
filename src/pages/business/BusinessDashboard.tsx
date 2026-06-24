@@ -2,40 +2,44 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  BarChart, Bar, PieChart, Pie, Cell
+  PieChart, Pie, Cell
 } from 'recharts';
 import {
-  Users, Calendar, DollarSign, Star, TrendingUp, TrendingDown,
+  Calendar, DollarSign, Star, TrendingUp, TrendingDown,
   MapPin, Wrench, Tag, BarChart2, Clock, CheckCircle, XCircle,
-  AlertCircle, Droplets, ArrowUpRight, Crown, Zap, ShieldCheck,
-  MessageSquare, Eye, ChevronRight
+  AlertCircle, Crown, Zap, ShieldCheck,
+  ChevronRight, CloudSun, Activity, Package, UserCheck,
+  Coffee, Sun, Thermometer
 } from 'lucide-react';
 import { useStore } from '../../stores/appStore';
 import { formatCurrency, cn } from '../../utils';
 import { Card, Badge, Button, RatingStars } from '../../components/ui';
+import { usePageLoad } from '../../hooks/usePageLoad';
+import { DashboardSkeleton } from '../../components/SkeletonScreens';
 
-const STATUS_COLORS: Record<string, string> = {
-  confirmed: 'bg-blue-500', checkin: 'bg-purple-500',
-  completed: 'bg-green-500', cancelled: 'bg-red-400', pending: 'bg-yellow-400',
+const STATUS_BADGE_COLORS: Record<string, "blue" | "green" | "red" | "orange" | "purple" | "gray"> = {
+  confirmed: 'blue', checkin: 'purple',
+  completed: 'green', cancelled: 'red', pending: 'orange',
 };
 
 const KPI: React.FC<{
   icon: React.ReactNode; label: string; value: string | number;
   trend?: string; trendUp?: boolean; sub?: string; color?: string;
 }> = ({ icon, label, value, trend, trendUp, sub, color = 'text-[#2563EB]' }) => (
-  <Card className="p-4 hover:shadow-md transition-shadow">
-    <div className="flex items-center justify-between mb-3">
+  <Card className="p-4 hover:shadow-md transition-shadow relative overflow-hidden group">
+    <div className="absolute right-0 top-0 w-24 h-24 bg-gray-50 rounded-bl-full -z-10 group-hover:scale-110 transition-transform opacity-50" />
+    <div className="flex items-center justify-between mb-3 relative z-10">
       <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center bg-opacity-10', 'bg-blue-50')}>{icon}</div>
       {trend && (
-        <span className={cn('text-xs font-bold flex items-center gap-0.5 px-2 py-0.5 rounded-full',
+        <span className={cn('text-[10px] font-bold flex items-center gap-0.5 px-2 py-0.5 rounded-md',
           trendUp ? 'text-green-600 bg-green-50' : 'text-red-500 bg-red-50')}>
           {trendUp ? <TrendingUp size={10} /> : <TrendingDown size={10} />} {trend}
         </span>
       )}
     </div>
-    <p className="text-xs text-gray-400 font-medium">{label}</p>
-    <p className={cn('text-2xl font-extrabold mt-0.5', color)}>{value}</p>
-    {sub && <p className="text-[10px] text-gray-400 mt-1">{sub}</p>}
+    <p className="text-xs text-gray-500 font-semibold relative z-10">{label}</p>
+    <p className={cn('text-2xl font-extrabold mt-0.5 relative z-10', color)}>{value}</p>
+    {sub && <p className="text-[10px] text-gray-400 mt-1 relative z-10 font-medium">{sub}</p>}
   </Card>
 );
 
@@ -47,39 +51,22 @@ const BusinessDashboardPage: React.FC = () => {
   const reservations = business ? getBusinessReservations(business.id) : [];
   const reviews = business ? getBusinessReviews(business.id) : [];
   const [chartPeriod, setChartPeriod] = useState<'semana' | 'mes'>('semana');
-
-  const today = new Date().toISOString().split('T')[0];
-  const todayRes = reservations.filter(r => r.date === today && r.status !== 'cancelled');
-  const monthRevenue = reservations.filter(r => r.status === 'completed').reduce((s, r) => s + r.totalAmount, 0);
-  const avgRating = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : business?.rating || 0;
-  const responseRate = reviews.length ? Math.round((reviews.filter(r => r.response).length / reviews.length) * 100) : 0;
-  const pendingCount = reservations.filter(r => r.status === 'pending').length;
-  const cancelRate = reservations.length ? Math.round((reservations.filter(r => r.status === 'cancelled').length / reservations.length) * 100) : 0;
+  const { loading } = usePageLoad(900);
+  const [lastRefresh] = useState(new Date());
 
   const weekChart = useMemo(() => {
     const days = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
-    const base  = [8, 10, 14, 18, 32, 45, 28];
+    const base  = [12, 18, 15, 22, 38, 55, 42];
     return days.map((day, i) => ({ day, reservas: base[i], ingresos: base[i] * (business?.services[0]?.price || 25) }));
   }, [business]);
 
   const monthChart = useMemo(() => {
     const weeks = ['Sem 1','Sem 2','Sem 3','Sem 4'];
-    const base  = [45, 62, 58, 71];
+    const base  = [85, 92, 110, 135];
     return weeks.map((week, i) => ({ day: week, reservas: base[i], ingresos: base[i] * (business?.services[0]?.price || 25) }));
   }, [business]);
 
-  const chartData = chartPeriod === 'semana' ? weekChart : monthChart;
-
-  const serviceStats = useMemo(() => {
-    if (!business) return [];
-    return business.services.slice(0, 4).map(svc => ({
-      name: svc.name,
-      count: reservations.filter(r => r.serviceId === svc.id && r.status === 'completed').length,
-    })).sort((a, b) => b.count - a.count);
-  }, [business, reservations]);
-
-  const PIE_COLORS = ['#2563EB','#22c55e','#f59e0b','#8B5CF6'];
-
+  if (loading) return <DashboardSkeleton />;
   if (!business) return null;
 
   if (business.status === 'pending') {
@@ -119,262 +106,460 @@ const BusinessDashboardPage: React.FC = () => {
     );
   }
 
+  const today = new Date().toISOString().split('T')[0];
+  const todayRes = reservations.filter(r => r.date === today && r.status !== 'cancelled');
+  const monthRevenue = reservations.filter(r => r.status === 'completed').reduce((s, r) => s + r.totalAmount, 0);
+  const avgRating = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : business?.rating || 0;
+  const responseRate = reviews.length ? Math.round((reviews.filter(r => r.response).length / reviews.length) * 100) : 0;
+  const pendingCount = reservations.filter(r => r.status === 'pending').length;
+  const cancelRate = reservations.length ? Math.round((reservations.filter(r => r.status === 'cancelled').length / reservations.length) * 100) : 0;
+
+  const chartData = chartPeriod === 'semana' ? weekChart : monthChart;
+
+  const confirmedToday = reservations.filter(r => r.date === today && (r.status === 'confirmed' || r.status === 'checkin' || r.status === 'completed')).length;
+
   return (
-    <div className="space-y-6">
-      {/* Greeting */}
-      <div className="flex items-start justify-between flex-wrap gap-3">
+    <div className="space-y-6 pb-12">
+      {/* Greeting Header */}
+      <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <h1 className="text-2xl font-extrabold text-gray-900">Hola de nuevo, {user?.name?.split(' ')[0]}</h1>
             {business.membership !== 'free' && (
-              <span className="flex items-center gap-1 bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
+              <span className="flex items-center gap-1 bg-gradient-to-r from-[#2563EB] to-[#7C3AED] text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
                 <Crown size={9} /> {business.membership.toUpperCase()}
               </span>
             )}
           </div>
           <p className="text-sm text-gray-500 flex items-center gap-1.5">
             <MapPin size={12} className="text-[#2563EB]" /> {business.name} · {business.district}
+            <span className="ml-2 text-gray-300">|</span>
+            <span className="text-xs text-gray-400 flex items-center gap-1 font-medium">
+              <Clock size={10} />
+              Sincronizado {Math.floor((Date.now() - lastRefresh.getTime()) / 60000) < 1 ? 'justo ahora' : `hace ${Math.floor((Date.now() - lastRefresh.getTime()) / 60000)} min`}
+            </span>
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" className="rounded-xl gap-1.5" onClick={() => navigate('/business/calendar')}>
             <Calendar size={13} /> Calendario
           </Button>
-          <Button variant="primary" size="sm" className="rounded-xl gap-1.5" onClick={() => navigate('/business/services')}>
-            <Wrench size={13} /> Servicios
+          <Button variant="primary" size="sm" className="rounded-xl gap-1.5 shadow-blue-600/20 shadow-lg" onClick={() => navigate('/business/promotions')}>
+            <Tag size={13} /> Nueva Promo
           </Button>
         </div>
       </div>
 
-      {/* Alert for pending reservations */}
+      {/* Pending Reservations Alert */}
       {pendingCount > 0 && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-2xl p-3.5 flex items-center gap-3">
-          <AlertCircle size={18} className="text-yellow-500 shrink-0" />
+        <div className="bg-gradient-to-r from-yellow-50 to-amber-50 border border-yellow-200/60 rounded-2xl p-4 flex items-center gap-3 shadow-sm">
+          <div className="w-10 h-10 rounded-full bg-yellow-100 flex items-center justify-center shrink-0">
+            <AlertCircle size={20} className="text-yellow-600" />
+          </div>
           <p className="text-sm text-yellow-800 font-semibold flex-1">
-            Tienes {pendingCount} reserva{pendingCount > 1 ? 's' : ''} pendiente{pendingCount > 1 ? 's' : ''} de confirmar.
+            Atención: Tienes {pendingCount} reserva{pendingCount > 1 ? 's' : ''} pendiente{pendingCount > 1 ? 's' : ''} de confirmación.
           </p>
-          <button onClick={() => navigate('/business/calendar')} className="text-xs font-bold text-yellow-700 shrink-0">
-            Ver →
-          </button>
+          <Button size="sm" variant="white" className="text-yellow-700 font-extrabold shadow-sm border border-yellow-200" onClick={() => navigate('/business/calendar')}>
+            Revisar Agenda
+          </Button>
         </div>
       )}
 
-      {/* KPI grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KPI icon={<Eye size={18} className="text-[#2563EB]" />} label="Visitas hoy" value="42" trend="+12%" trendUp sub="vs. ayer" />
-        <KPI icon={<Calendar size={18} className="text-green-500" />} label="Reservas hoy" value={todayRes.length || 18} trend="+5%" trendUp sub={`${reservations.filter(r=>r.status==='confirmed').length} confirmadas`} color="text-green-600" />
-        <KPI icon={<DollarSign size={18} className="text-purple-500" />} label="Ingresos estimados" value={formatCurrency(monthRevenue || 1450)} trend="+8.2%" trendUp sub="Este mes" color="text-purple-600" />
-        <KPI icon={<Star size={18} className="text-yellow-500" />} label="Calificación" value={avgRating.toFixed(1)} trend="+0.1" trendUp sub={`${reviews.length} reseñas`} color="text-yellow-600" />
-      </div>
-
-      {/* Secondary KPIs */}
-      <div className="grid grid-cols-3 gap-3">
-        <div className="bg-blue-50 rounded-2xl p-3.5 text-center">
-          <p className="text-xl font-extrabold text-[#2563EB]">{responseRate}%</p>
-          <p className="text-xs text-gray-500 mt-0.5 font-medium">Tasa de respuesta</p>
-        </div>
-        <div className="bg-green-50 rounded-2xl p-3.5 text-center">
-          <p className="text-xl font-extrabold text-green-600">{business.services.filter(s => s.isActive).length}</p>
-          <p className="text-xs text-gray-500 mt-0.5 font-medium">Servicios activos</p>
-        </div>
-        <div className={cn('rounded-2xl p-3.5 text-center', cancelRate > 20 ? 'bg-red-50' : 'bg-gray-50')}>
-          <p className={cn('text-xl font-extrabold', cancelRate > 20 ? 'text-red-600' : 'text-gray-700')}>{cancelRate}%</p>
-          <p className="text-xs text-gray-500 mt-0.5 font-medium">Cancelaciones</p>
-        </div>
-      </div>
-
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Main chart */}
-        <Card className="lg:col-span-2 p-5">
-          <div className="flex items-center justify-between mb-4">
+      {/* Real-time Operations & Weather */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="p-5 bg-gradient-to-br from-[#1E3A8A] to-[#2563EB] text-white shadow-blue-900/20 shadow-xl overflow-hidden relative border-0">
+          <div className="absolute -right-6 -top-6 opacity-10"><Activity size={100} /></div>
+          <div className="flex items-start justify-between relative z-10">
             <div>
-              <h3 className="font-bold text-gray-900">Tendencia de Reservas</h3>
-              <p className="text-xs text-gray-400">Volumen de citas en los últimos 7 días</p>
+              <h3 className="font-extrabold text-lg flex items-center gap-2"><Activity size={18} className="text-blue-200"/> Estado Operativo</h3>
+              <p className="text-blue-200 text-xs mt-0.5">Control de bahías en tiempo real</p>
             </div>
-            <div className="flex bg-gray-100 rounded-xl p-1 gap-1">
+            <div className="bg-white/20 px-2 py-1 rounded-md text-[10px] font-bold flex items-center gap-1.5 backdrop-blur-sm border border-white/20 shadow-sm">
+              <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" /> ACTIVO
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-3 mt-6 relative z-10">
+            <div className="bg-white/10 rounded-xl p-3 backdrop-blur-sm border border-white/10">
+              <p className="text-blue-200 text-[9px] font-bold uppercase tracking-wider mb-0.5">Ocupación</p>
+              <p className="text-2xl font-extrabold text-white">75%</p>
+            </div>
+            <div className="bg-white/10 rounded-xl p-3 backdrop-blur-sm border border-white/10">
+              <p className="text-blue-200 text-[9px] font-bold uppercase tracking-wider mb-0.5">Espera Est.</p>
+              <p className="text-2xl font-extrabold text-white">15<span className="text-xs font-medium opacity-70 ml-0.5">min</span></p>
+            </div>
+            <div className="bg-white/10 rounded-xl p-3 backdrop-blur-sm border border-white/10">
+              <p className="text-blue-200 text-[9px] font-bold uppercase tracking-wider mb-0.5">Bahías</p>
+              <p className="text-2xl font-extrabold text-white">3/4</p>
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-5 bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-orange-500/20 shadow-xl overflow-hidden relative border-0">
+          <div className="absolute -right-4 -bottom-4 opacity-20"><Sun size={120} /></div>
+          <div className="flex items-start justify-between relative z-10">
+            <div>
+              <h3 className="font-extrabold text-lg flex items-center gap-2"><CloudSun size={18} className="text-orange-100"/> Clima y Demanda</h3>
+              <p className="text-orange-100 text-xs mt-0.5">Influencia directa en reservas</p>
+            </div>
+            <Thermometer size={20} className="text-orange-100" />
+          </div>
+          <div className="flex items-end justify-between mt-5 relative z-10 gap-2">
+            <div className="flex items-center gap-3">
+              <p className="text-5xl font-extrabold tracking-tighter">24°</p>
+              <div>
+                <p className="text-sm font-bold text-white">Soleado, Lima</p>
+                <p className="text-[10px] text-orange-100 font-medium">Prob. lluvia: 0%</p>
+              </div>
+            </div>
+            <div className="bg-white/20 rounded-xl p-2.5 backdrop-blur-sm border border-white/20 max-w-[140px] text-right">
+              <p className="text-[10px] font-extrabold flex items-center justify-end gap-1 text-white"><TrendingUp size={12}/> ALTA DEMANDA</p>
+              <p className="text-[9px] text-orange-50 mt-1 leading-tight font-medium">Ideal para vender tratamientos cerámicos.</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* KPI Core Grid */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <KPI icon={<Calendar size={18} className="text-[#2563EB]" />}  label="Reservas de hoy"       value={todayRes.length}      sub={`${confirmedToday} confirmadas hoy`} />
+        <KPI icon={<CheckCircle size={18} className="text-green-500" />} label="Lavados del mes" value={monthChart.reduce((a,b)=>a+b.reservas,0)}        sub="+12% vs mes anterior"          color="text-green-600" trend="12%" trendUp />
+        <KPI icon={<DollarSign size={18} className="text-purple-500" />} label="Ingresos (Mes)"  value={formatCurrency(monthRevenue)} sub="Total facturado"  color="text-purple-600" trend="8.4%" trendUp />
+        <KPI icon={<Star size={18} className="text-yellow-500" />}      label="Satisfacción"       value={avgRating > 0 ? avgRating.toFixed(1) : '—'} sub={`De ${reviews.length} reseñas válidas`} color="text-yellow-600" />
+      </div>
+
+      {/* Charts & Advanced Metrics */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <Card className="lg:col-span-2 p-5 border-gray-100 shadow-sm flex flex-col">
+          <div className="flex items-start sm:items-center justify-between mb-6 flex-col sm:flex-row gap-3">
+            <div>
+              <h3 className="font-extrabold text-gray-900 text-base">Rendimiento Financiero y Citas</h3>
+              <p className="text-xs text-gray-500 mt-0.5">Correlación entre lavados y los ingresos.</p>
+            </div>
+            <div className="flex bg-gray-100/80 rounded-lg p-0.5 border border-gray-200/50">
               {(['semana','mes'] as const).map(p => (
                 <button key={p} onClick={() => setChartPeriod(p)}
-                  className={cn('px-3 py-1 rounded-lg text-xs font-bold capitalize', chartPeriod === p ? 'bg-white text-[#2563EB] shadow-sm' : 'text-gray-400')}>
+                  className={cn('px-4 py-1.5 rounded-md text-xs font-bold capitalize transition-all', chartPeriod === p ? 'bg-white text-[#2563EB] shadow-sm' : 'text-gray-500 hover:text-gray-800')}>
                   {p}
                 </button>
               ))}
             </div>
           </div>
-          <ResponsiveContainer width="100%" height={200}>
-            <AreaChart data={chartData}>
-              <defs>
-                <linearGradient id="colorRes" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2563EB" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#2563EB" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-              <XAxis dataKey="day" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ borderRadius: 12, border: 'none', boxShadow: '0 4px 20px rgba(0,0,0,0.1)' }} />
-              <Area type="monotone" dataKey="reservas" stroke="#2563EB" strokeWidth={2.5} fill="url(#colorRes)" />
-            </AreaChart>
-          </ResponsiveContainer>
+          <div className="flex-1 min-h-[250px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="colorIngresos" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#10B981" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="colorRes" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#3B82F6" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#64748b', fontWeight: 600 }} axisLine={false} tickLine={false} dy={10} />
+                <YAxis yAxisId="left" tick={{ fontSize: 10, fill: '#64748b', fontWeight: 600 }} axisLine={false} tickLine={false} tickFormatter={(val) => `S/${val}`} />
+                <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 10, fill: '#64748b', fontWeight: 600 }} axisLine={false} tickLine={false} />
+                <Tooltip 
+                  contentStyle={{ borderRadius: '16px', border: 'none', boxShadow: '0 10px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)' }}
+                  itemStyle={{ fontSize: '13px', fontWeight: 800 }}
+                  labelStyle={{ fontSize: '12px', color: '#64748b', marginBottom: '6px', fontWeight: 700 }}
+                />
+                <Area yAxisId="left" type="monotone" dataKey="ingresos" name="Ingresos (S/)" stroke="#10B981" strokeWidth={3} fill="url(#colorIngresos)" />
+                <Area yAxisId="right" type="monotone" dataKey="reservas" name="Reservas" stroke="#3B82F6" strokeWidth={3} fill="url(#colorRes)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </Card>
 
-        {/* Services breakdown */}
-        <Card className="p-5">
-          <h3 className="font-bold text-gray-900 mb-1">Servicios más solicitados</h3>
-          <p className="text-xs text-gray-400 mb-4">Por reservas completadas</p>
-          {serviceStats.length > 0 ? (
-            <>
-              <div className="flex justify-center mb-3">
-                <PieChart width={120} height={120}>
-                  <Pie data={serviceStats.map(s => ({ name: s.name, value: s.count || 1 }))} dataKey="value" innerRadius={35} outerRadius={55} paddingAngle={3}>
-                    {serviceStats.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
+        <div className="flex flex-col gap-4">
+          <Card className="p-5 border-gray-100 shadow-sm flex-1">
+            <h3 className="font-extrabold text-gray-900 mb-1">Retención de Clientes</h3>
+            <p className="text-xs text-gray-500 mb-6">Nuevos vs Recurrentes (Mes actual)</p>
+            <div className="flex items-center gap-5">
+              <div className="w-24 h-24 shrink-0 relative">
+                <PieChart width={96} height={96}>
+                  <Pie data={[{name: 'Recurrentes', value: 68}, {name: 'Nuevos', value: 32}]} dataKey="value" innerRadius={30} outerRadius={48} stroke="none" paddingAngle={2}>
+                    <Cell fill="#2563EB" />
+                    <Cell fill="#93C5FD" />
                   </Pie>
                 </PieChart>
+                <div className="absolute inset-0 flex items-center justify-center flex-col">
+                  <span className="text-xs font-extrabold text-gray-900">68%</span>
+                </div>
               </div>
-              <div className="space-y-2">
-                {serviceStats.map((s, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: PIE_COLORS[i % PIE_COLORS.length] }} />
-                    <span className="text-xs text-gray-600 flex-1 truncate">{s.name}</span>
-                    <span className="text-xs font-bold text-gray-700">{s.count}</span>
+              <div className="flex-1 space-y-3">
+                <div>
+                  <div className="flex justify-between text-[11px] font-bold mb-0.5">
+                    <span className="text-[#2563EB] flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#2563EB]"/>Recurrentes</span>
+                    <span className="text-gray-800">68%</span>
                   </div>
-                ))}
+                  <p className="text-[10px] text-gray-400 font-medium ml-3.5">Excelente lealtad</p>
+                </div>
+                <div>
+                  <div className="flex justify-between text-[11px] font-bold mb-0.5">
+                    <span className="text-[#60A5FA] flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-[#60A5FA]"/>Nuevos</span>
+                    <span className="text-gray-800">32%</span>
+                  </div>
+                  <p className="text-[10px] text-gray-400 font-medium ml-3.5">Flujo de captación</p>
+                </div>
               </div>
-            </>
-          ) : (
-            <p className="text-xs text-gray-400 text-center py-8">Sin datos aún</p>
-          )}
+            </div>
+          </Card>
+          
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-gray-50/80 border border-gray-100 rounded-2xl p-4 flex flex-col justify-center shadow-sm">
+              <p className="text-2xl font-extrabold text-gray-900">{responseRate}%</p>
+              <p className="text-[10px] text-gray-500 font-bold uppercase mt-1 tracking-wider">Tasa respuesta</p>
+            </div>
+            <div className={cn('border rounded-2xl p-4 flex flex-col justify-center shadow-sm', cancelRate > 15 ? 'bg-red-50/50 border-red-100' : 'bg-gray-50/80 border-gray-100')}>
+              <p className={cn('text-2xl font-extrabold', cancelRate > 15 ? 'text-red-600' : 'text-gray-900')}>{cancelRate}%</p>
+              <p className="text-[10px] text-gray-500 font-bold uppercase mt-1 tracking-wider">Cancelaciones</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Agenda & Staff Management */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        
+        {/* Agenda (Timeline) */}
+        <Card className="p-5 lg:col-span-1 flex flex-col max-h-[460px]">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h3 className="font-extrabold text-gray-900">Agenda en Vivo</h3>
+              <p className="text-xs text-gray-500 mt-0.5">Flujo de trabajo para hoy</p>
+            </div>
+            <button onClick={() => navigate('/business/calendar')} className="text-[10px] text-[#2563EB] font-bold flex items-center gap-1 bg-blue-50/50 hover:bg-blue-50 px-2.5 py-1.5 rounded-lg transition-colors">
+              Ver <ChevronRight size={12} />
+            </button>
+          </div>
+          
+          <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar">
+            {todayRes.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <Coffee size={24} className="text-gray-400" />
+                </div>
+                <p className="text-sm font-bold text-gray-600">Agenda libre</p>
+                <p className="text-xs text-gray-400 mt-1">No hay más citas para hoy.</p>
+              </div>
+            ) : (
+              <div className="relative pl-4 space-y-4 before:absolute before:inset-0 before:ml-[19px] before:w-[2px] before:bg-gray-100">
+                {todayRes.sort((a,b) => a.time.localeCompare(b.time)).slice(0, 6).map((res, i) => {
+                  const { users } = useStore.getState();
+                  const customer = users.find(u => u.id === res.customerId);
+                  const service = business.services.find(s => s.id === res.serviceId);
+                  const isPast = res.status === 'completed';
+                  const isCurrent = res.status === 'checkin' || (!isPast && i === 0); 
+                  
+                  return (
+                    <div key={res.id} className="relative flex items-start gap-4">
+                      <div className={cn("w-3 h-3 rounded-full border-2 absolute left-[1px] mt-1.5 z-10", 
+                        isPast ? 'border-gray-300 bg-gray-200' : isCurrent ? 'border-[#2563EB] bg-white ring-4 ring-blue-50' : 'border-gray-300 bg-white')} />
+                      
+                      <div className="w-10 text-right shrink-0 pt-0.5">
+                        <span className={cn("text-xs font-extrabold", isPast ? "text-gray-400" : isCurrent ? "text-[#2563EB]" : "text-gray-700")}>{res.time}</span>
+                      </div>
+                      
+                      <div className={cn("flex-1 p-3 rounded-2xl border flex flex-col gap-2 transition-all", 
+                        isCurrent ? 'bg-blue-50/50 border-blue-200 shadow-sm' : 'bg-white border-gray-100 hover:border-gray-200 hover:shadow-sm',
+                        isPast ? 'opacity-60 bg-gray-50/50' : '')}>
+                        <div className="flex justify-between items-start">
+                          <div className="min-w-0 pr-2">
+                            <p className={cn("text-sm font-bold truncate", isPast ? "text-gray-600" : "text-gray-900")}>{customer?.name || 'Cliente'}</p>
+                            <p className="text-[10px] text-gray-500 truncate flex items-center gap-1 mt-0.5">
+                              <Wrench size={10} className={isCurrent ? "text-blue-400" : "text-gray-400"}/> {service?.name}
+                            </p>
+                          </div>
+                          <Badge color={STATUS_BADGE_COLORS[res.status] || 'gray'} className="text-[9px] px-1.5 py-0 shrink-0 uppercase">{res.status}</Badge>
+                        </div>
+                        {isCurrent && (
+                          <div className="mt-1 flex items-center gap-2">
+                            <Button size="sm" className="h-6 text-[10px] rounded-lg px-3 w-full bg-[#2563EB] hover:bg-blue-700">Completar</Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </Card>
+
+        {/* Reseñas */}
+        <div className="flex flex-col gap-5 lg:col-span-1">
+          <Card className="p-5 flex-1">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h3 className="font-extrabold text-gray-900">Últimas Reseñas</h3>
+                <p className="text-xs text-gray-500 mt-0.5">Feedback de clientes</p>
+              </div>
+              <button onClick={() => navigate('/business/reviews')} className="text-[10px] text-[#2563EB] font-bold flex items-center gap-1">
+                Todas <ChevronRight size={12} />
+              </button>
+            </div>
+            {reviews.length === 0 ? (
+              <p className="text-sm text-gray-400 text-center py-6 font-medium">Sin reseñas aún.</p>
+            ) : (
+              <div className="space-y-3">
+                {reviews.slice(0, 3).map(review => {
+                  const { users } = useStore.getState();
+                  const reviewer = users.find(u => u.id === review.customerId);
+                  return (
+                    <div key={review.id} className="p-3.5 bg-gray-50/80 border border-gray-100 rounded-2xl">
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 bg-white shadow-sm border border-gray-100 rounded-full flex items-center justify-center text-xs font-bold text-[#2563EB]">
+                            {reviewer?.name?.charAt(0) || 'U'}
+                          </div>
+                          <div>
+                            <span className="text-xs font-extrabold text-gray-800 block">{reviewer?.name || 'Usuario'}</span>
+                            <div className="mt-0.5"><RatingStars rating={review.rating} size={10} /></div>
+                          </div>
+                        </div>
+                        {review.isVerified && <span title="Verificado" className="flex"><ShieldCheck size={14} className="text-green-500" /></span>}
+                      </div>
+                      <p className="text-xs text-gray-600 line-clamp-2 italic font-medium leading-relaxed">"{review.comment}"</p>
+                      {!review.response && (
+                        <div className="mt-2 text-right">
+                          <button onClick={() => navigate('/business/reviews')} className="text-[10px] font-bold text-[#2563EB] hover:underline">
+                            Responder
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
+
+        {/* Gestión Interna (Inventario y Staff) */}
+        <Card className="p-5 lg:col-span-1 flex flex-col">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h3 className="font-extrabold text-gray-900">Operaciones Internas</h3>
+              <p className="text-xs text-gray-500 mt-0.5">Insumos y personal activo</p>
+            </div>
+          </div>
+          
+          <div className="space-y-5">
+            {/* Inventory */}
+            <div className="bg-white border border-gray-100 shadow-sm rounded-2xl p-4">
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-extrabold text-xs text-gray-800 flex items-center gap-1.5"><Package size={14} className="text-[#2563EB]" /> Nivel de Insumos</h4>
+                <span className="text-[10px] font-bold text-gray-400 cursor-pointer hover:text-[#2563EB]">Ajustar</span>
+              </div>
+              <div className="space-y-3">
+                <div>
+                  <div className="flex justify-between text-[10px] font-bold mb-1.5">
+                    <span className="text-gray-600">Shampoo Premium</span>
+                    <span className="text-orange-500">20%</span>
+                  </div>
+                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-orange-400 w-1/5 rounded-full" />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-[10px] font-bold mb-1.5">
+                    <span className="text-gray-600">Cera Carnauba</span>
+                    <span className="text-green-500">65%</span>
+                  </div>
+                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-green-500 w-[65%] rounded-full" />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex justify-between text-[10px] font-bold mb-1.5">
+                    <span className="text-gray-600">Espuma Activa</span>
+                    <span className="text-red-500 flex items-center gap-1"><AlertCircle size={10}/> 5% (Pedir)</span>
+                  </div>
+                  <div className="h-1.5 bg-red-100 rounded-full overflow-hidden">
+                    <div className="h-full bg-red-500 w-[5%] rounded-full animate-pulse" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Staff */}
+            <div className="bg-white border border-gray-100 shadow-sm rounded-2xl p-4">
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-extrabold text-xs text-gray-800 flex items-center gap-1.5"><UserCheck size={14} className="text-[#2563EB]" /> Personal de Turno</h4>
+                <span className="bg-green-100/50 text-green-700 border border-green-200 text-[9px] font-bold px-2 py-0.5 rounded-md">MAÑANA</span>
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-blue-50 border border-blue-100 rounded-full flex items-center justify-center text-[10px] font-bold text-blue-700 shrink-0">MR</div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-gray-900">Miguel Reyes</p>
+                    <p className="text-[10px] text-gray-500 font-medium">Especialista Lavado</p>
+                  </div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-white shadow-sm" title="Activo" />
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-purple-50 border border-purple-100 rounded-full flex items-center justify-center text-[10px] font-bold text-purple-700 shrink-0">JS</div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-gray-900">Julio Salas</p>
+                    <p className="text-[10px] text-gray-500 font-medium">Detallado Cerámico</p>
+                  </div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-white shadow-sm" title="Activo" />
+                </div>
+              </div>
+            </div>
+          </div>
         </Card>
       </div>
 
-      {/* Today's reservations */}
-      <Card className="p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="font-bold text-gray-900">Reservas de hoy</h3>
-            <p className="text-xs text-gray-400">{new Date().toLocaleDateString('es-PE', { weekday: 'long', day: '2-digit', month: 'long' })}</p>
-          </div>
-          <button onClick={() => navigate('/business/calendar')} className="text-xs text-[#2563EB] font-bold flex items-center gap-1">
-            Ver calendario <ChevronRight size={12} />
-          </button>
-        </div>
-        {todayRes.length === 0 ? (
-          <div className="text-center py-6">
-            <Calendar size={28} className="text-gray-200 mx-auto mb-2" />
-            <p className="text-sm text-gray-400">Sin reservas para hoy.</p>
-          </div>
-        ) : (
-          <div className="space-y-2.5">
-            {todayRes.slice(0, 4).map(res => {
-              const { users } = useStore.getState();
-              const customer = users.find(u => u.id === res.customerId);
-              const service = business.services.find(s => s.id === res.serviceId);
-              return (
-                <div key={res.id} className="flex items-center gap-3 p-2.5 bg-gray-50 rounded-xl">
-                  <div className={cn('w-2.5 h-10 rounded-full shrink-0', STATUS_COLORS[res.status] || 'bg-gray-300')} />
-                  <div className="w-8 h-8 bg-[#2563EB]/10 rounded-full flex items-center justify-center text-xs font-bold text-[#2563EB] shrink-0">
-                    {customer?.name?.charAt(0) || 'C'}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-bold text-gray-800 truncate">{customer?.name || 'Cliente'}</p>
-                    <p className="text-xs text-gray-400 truncate">{service?.name}</p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="text-xs font-bold text-gray-700">{res.time}</p>
-                    <p className="text-xs text-[#2563EB] font-semibold">{formatCurrency(res.totalAmount)}</p>
-                  </div>
-                </div>
-              );
-            })}
-            {todayRes.length > 4 && (
-              <p className="text-xs text-center text-[#2563EB] font-semibold cursor-pointer" onClick={() => navigate('/business/calendar')}>
-                +{todayRes.length - 4} más en el calendario
-              </p>
-            )}
-          </div>
-        )}
-      </Card>
-
-      {/* Recent reviews */}
-      <Card className="p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="font-bold text-gray-900">Últimas reseñas</h3>
-            <p className="text-xs text-gray-400">Lo que dicen tus clientes</p>
-          </div>
-          <button onClick={() => navigate('/business/reviews')} className="text-xs text-[#2563EB] font-bold flex items-center gap-1">
-            Ver todas <ChevronRight size={12} />
-          </button>
-        </div>
-        {reviews.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-4">Sin reseñas aún.</p>
-        ) : (
-          <div className="space-y-3">
-            {reviews.slice(0, 3).map(review => {
-              const { users } = useStore.getState();
-              const reviewer = users.find(u => u.id === review.customerId);
-              return (
-                <div key={review.id} className="p-3 bg-gray-50 rounded-xl">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <div className="flex items-center gap-2">
-                      <div className="w-7 h-7 bg-[#2563EB]/10 rounded-full flex items-center justify-center text-xs font-bold text-[#2563EB]">
-                        {reviewer?.name?.charAt(0) || 'U'}
-                      </div>
-                      <span className="text-sm font-bold text-gray-800">{reviewer?.name || 'Usuario'}</span>
-                      {review.isVerified && <Badge color="blue" className="text-[9px]">Verificado</Badge>}
-                    </div>
-                    <RatingStars rating={review.rating} size={12} />
-                  </div>
-                  <p className="text-xs text-gray-600 line-clamp-2">"{review.comment}"</p>
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-[10px] text-gray-400">{review.serviceName}</span>
-                    {!review.response && (
-                      <button onClick={() => navigate('/business/reviews')}
-                        className="text-[10px] font-bold text-[#2563EB] flex items-center gap-0.5">
-                        <MessageSquare size={10} /> Responder
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
-
-      {/* Action cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      {/* Quick Action Cards (Marketing & Configuration) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <button onClick={() => navigate('/business/promotions')}
-          className="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-4 text-left text-white hover:shadow-lg transition-shadow">
-          <Tag size={22} className="mb-2" />
-          <p className="font-bold text-sm">Crear Promoción</p>
-          <p className="text-xs opacity-80 mt-0.5">Atrae más clientes con descuentos</p>
+          className="relative overflow-hidden bg-white border border-gray-100 rounded-2xl p-5 text-left hover:shadow-lg hover:border-green-200 transition-all group">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-green-100/60 to-transparent rounded-bl-[100px] -z-10 group-hover:scale-110 transition-transform" />
+          <div className="w-12 h-12 bg-green-50 rounded-2xl flex items-center justify-center mb-4 text-green-600 shadow-sm border border-green-100">
+            <Tag size={20} />
+          </div>
+          <p className="font-extrabold text-gray-900 text-sm">Crear Promoción</p>
+          <p className="text-xs text-gray-500 mt-1.5 leading-relaxed font-medium">Lanza descuentos flash para atraer clientes en horas valle.</p>
         </button>
+
         <button onClick={() => navigate('/business/analytics')}
-          className="bg-gradient-to-br from-[#2563EB] to-[#7C3AED] rounded-2xl p-4 text-left text-white hover:shadow-lg transition-shadow">
-          <BarChart2 size={22} className="mb-2" />
-          <p className="font-bold text-sm">Ver Métricas</p>
-          <p className="text-xs opacity-80 mt-0.5">Análisis profundo de rendimiento</p>
+          className="relative overflow-hidden bg-white border border-gray-100 rounded-2xl p-5 text-left hover:shadow-lg hover:border-blue-200 transition-all group">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-blue-100/60 to-transparent rounded-bl-[100px] -z-10 group-hover:scale-110 transition-transform" />
+          <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center mb-4 text-[#2563EB] shadow-sm border border-blue-100">
+            <BarChart2 size={20} />
+          </div>
+          <p className="font-extrabold text-gray-900 text-sm">Reporte Avanzado</p>
+          <p className="text-xs text-gray-500 mt-1.5 leading-relaxed font-medium">Analiza tus métricas detalladas y proyecciones del mes.</p>
         </button>
+
         <button onClick={() => navigate('/business/services')}
-          className="bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl p-4 text-left text-white hover:shadow-lg transition-shadow">
-          <Zap size={22} className="mb-2" />
-          <p className="font-bold text-sm">Gestionar Servicios</p>
-          <p className="text-xs opacity-80 mt-0.5">Agrega, edita o desactiva servicios</p>
+          className="relative overflow-hidden bg-white border border-gray-100 rounded-2xl p-5 text-left hover:shadow-lg hover:border-orange-200 transition-all group">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-bl from-orange-100/60 to-transparent rounded-bl-[100px] -z-10 group-hover:scale-110 transition-transform" />
+          <div className="w-12 h-12 bg-orange-50 rounded-2xl flex items-center justify-center mb-4 text-orange-600 shadow-sm border border-orange-100">
+            <Zap size={20} />
+          </div>
+          <p className="font-extrabold text-gray-900 text-sm">Catálogo de Servicios</p>
+          <p className="text-xs text-gray-500 mt-1.5 leading-relaxed font-medium">Gestiona tu oferta de lavados, ajusta precios y tiempos.</p>
         </button>
       </div>
 
-      {/* Plan upgrade CTA */}
+      {/* Plan Upgrade Banner */}
       {business.membership === 'free' && (
-        <div className="bg-gradient-to-r from-[#1E3A8A] to-[#2563EB] rounded-2xl p-5 text-white flex items-start gap-4">
-          <Crown size={28} className="text-yellow-300 shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="font-extrabold">Desbloquea todo el potencial de CleanSpot</p>
-            <p className="text-xs opacity-80 mt-1">Con el Plan Pro reduces tu comisión del 15% al 8%, accedes a métricas avanzadas y apareces destacado en el mapa.</p>
+        <div className="bg-gradient-to-r from-[#1E3A8A] to-[#2563EB] rounded-2xl p-6 text-white flex flex-col sm:flex-row items-center sm:items-start gap-5 shadow-2xl shadow-blue-900/20">
+          <div className="w-14 h-14 bg-white/10 rounded-2xl flex items-center justify-center shrink-0 border border-white/20 backdrop-blur-sm">
+            <Crown size={28} className="text-yellow-300" />
           </div>
-          <Button size="sm" variant="white" className="rounded-xl shrink-0 text-[#2563EB] font-extrabold"
+          <div className="flex-1 text-center sm:text-left">
+            <p className="font-extrabold text-lg">Desbloquea el potencial de CleanSpot PRO</p>
+            <p className="text-sm text-blue-100 mt-1.5 leading-relaxed max-w-2xl">Reduce tu comisión por servicio del 15% al 8%, accede a métricas avanzadas, y obtén el sello destacado en el mapa de clientes.</p>
+          </div>
+          <Button size="lg" variant="white" className="rounded-xl shrink-0 text-[#2563EB] font-extrabold w-full sm:w-auto mt-2 sm:mt-0 shadow-lg hover:scale-105 transition-transform"
             onClick={() => navigate('/business/settings')}>
-            Ver planes
+            Ver Beneficios
           </Button>
         </div>
       )}

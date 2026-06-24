@@ -5,7 +5,8 @@ import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
 import { Button, Textarea, RatingStars } from '../../components/ui';
-import { cn } from '../../utils';
+import { cn, handleImgError, formatLongDate } from '../../utils';
+import { useApiCall } from '../../hooks/useApiCall';
 import type { Review } from '../../types';
 
 const PLACEHOLDER_PHOTO = 'https://images.unsplash.com/photo-1605559424843-9e4c228bf1c2?w=300';
@@ -41,7 +42,8 @@ const LeaveReviewPage: React.FC = () => {
   const [photos, setPhotos] = useState<string[]>([]);
   const [recommend, setRecommend] = useState<boolean | null>(null);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [publishing, setPublishing] = useState(false);
+
+  const { run: runPublish, loading: publishing } = useApiCall<void>();
 
   if (!reservation || !business || !user) {
     return (
@@ -62,13 +64,10 @@ const LeaveReviewPage: React.FC = () => {
     toast.success('Foto de muestra añadida');
   };
 
-  const handlePublish = async () => {
+  const handlePublish = () => {
     if (rating === 0) { toast.error('Selecciona al menos 1 estrella'); return; }
     if (comment.trim().length < 10) { toast.error('Escribe al menos 10 caracteres en tu comentario'); return; }
     if (recommend === null) { toast.error('Indica si recomendarías este carwash'); return; }
-
-    setPublishing(true);
-    await new Promise(r => setTimeout(r, 800));
 
     const sentiment: Review['sentiment'] = rating >= 4 ? 'Positivo' : rating === 3 ? 'Neutral' : 'Crítico';
     const tagNote = selectedTags.length ? ` Destacado: ${selectedTags.join(', ')}.` : '';
@@ -78,10 +77,11 @@ const LeaveReviewPage: React.FC = () => {
       serviceName: service?.name || '', recommend, photos,
       sentiment, reported: false, createdAt: new Date().toISOString().split('T')[0], isVerified: true,
     };
-    addReview(review);
-    toast.success('¡Reseña publicada! Gracias por tu opinión.');
-    setPublishing(false);
-    navigate('/my-reservations');
+    runPublish(
+      () => addReview(review),
+      { loadingMsg: 'Publicando tu reseña…', successMsg: '¡Reseña publicada! Gracias por tu opinión.', minMs: 900,
+        onSuccess: () => navigate('/my-reservations') }
+    );
   };
 
   return (
@@ -97,12 +97,12 @@ const LeaveReviewPage: React.FC = () => {
       <div className="px-4 pt-4 space-y-6">
         {/* Business info card */}
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center gap-3">
-          <img src={business.photos[0]} alt="" className="w-14 h-14 rounded-xl object-cover shrink-0" />
+          <img onError={handleImgError} src={business.photos[0]} alt="" className="w-14 h-14 rounded-xl object-cover shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="font-bold text-gray-900">{business.name}</p>
             <p className="text-xs text-gray-500 mt-0.5">{service?.name}</p>
             <div className="flex items-center gap-3 mt-1.5 text-xs text-gray-400">
-              <span className="flex items-center gap-1"><CalendarCheck size={10} /> {new Date(reservation.date).toLocaleDateString('es-PE', { day: '2-digit', month: 'short', year: 'numeric' })}</span>
+              <span className="flex items-center gap-1"><CalendarCheck size={10} /> {formatLongDate(reservation.date)}</span>
               <span className="flex items-center gap-1"><Clock size={10} /> {reservation.time}</span>
             </div>
           </div>
@@ -177,7 +177,7 @@ const LeaveReviewPage: React.FC = () => {
             )}
             {photos.map((p, i) => (
               <div key={i} className="relative w-24 h-24 rounded-2xl overflow-hidden">
-                <img src={p} alt="" className="w-full h-full object-cover" />
+                <img onError={handleImgError} src={p} alt="" className="w-full h-full object-cover" />
                 <button onClick={() => setPhotos(ph => ph.filter((_, j) => j !== i))}
                   className="absolute top-1 right-1 w-6 h-6 bg-black/60 rounded-full flex items-center justify-center">
                   <X size={12} className="text-white" />

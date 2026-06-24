@@ -3,7 +3,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import { Building2, Users, TrendingUp, DollarSign, CheckCircle, XCircle, Search, Download, Shield, Star, Clock, MapPin, AlertCircle, ChevronRight, Eye, Crown, Zap, Calendar, Tag, FileText, Droplets, BadgeCheck, Ban, RotateCcw, Filter, ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
-import { formatCurrency, downloadCSV, cn } from '../../utils';
+import { formatCurrency, downloadCSV, cn, handleImgError, formatDateLabel } from '../../utils';
 import { Card, Badge, Button, Modal, Select } from '../../components/ui';
 import type { MembershipPlan } from '../../types';
 
@@ -302,7 +302,7 @@ export const AdminBusinessesPage: React.FC = () => {
                   <tr key={b.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <img src={b.photos[0]} alt="" className="w-9 h-9 rounded-xl object-cover bg-gray-100 shrink-0" />
+                        <img onError={handleImgError} src={b.photos[0]} alt="" className="w-9 h-9 rounded-xl object-cover bg-gray-100 shrink-0" />
                         <div>
                           <p className="font-semibold text-gray-800 flex items-center gap-1">
                             {b.name.slice(0, 22)}{b.isVerified && <BadgeCheck size={13} className="text-[#2563EB]" />}
@@ -353,7 +353,7 @@ export const AdminBusinessesPage: React.FC = () => {
         {detailBiz && (
           <div className="p-6 space-y-4">
             <div className="flex items-start gap-3">
-              <img src={detailBiz.photos[0]} alt="" className="w-16 h-16 rounded-xl object-cover" />
+              <img onError={handleImgError} src={detailBiz.photos[0]} alt="" className="w-16 h-16 rounded-xl object-cover" />
               <div>
                 <h3 className="font-extrabold text-gray-900 flex items-center gap-1.5">
                   {detailBiz.name} {detailBiz.isVerified && <BadgeCheck size={15} className="text-[#2563EB]" />}
@@ -364,7 +364,7 @@ export const AdminBusinessesPage: React.FC = () => {
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="bg-gray-50 rounded-xl p-3"><p className="text-xs text-gray-400">RUC</p><p className="font-bold">{detailBiz.ruc}</p></div>
               <div className="bg-gray-50 rounded-xl p-3"><p className="text-xs text-gray-400">Plan</p><p className="font-bold uppercase">{detailBiz.membership}</p></div>
-              <div className="bg-gray-50 rounded-xl p-3"><p className="text-xs text-gray-400">Rating</p><p className="font-bold">{detailBiz.rating.toFixed(1)} ⭐</p></div>
+              <div className="bg-gray-50 rounded-xl p-3"><p className="text-xs text-gray-400">Rating</p><p className="font-bold">{detailBiz.rating.toFixed(1)} ★</p></div>
               <div className="bg-gray-50 rounded-xl p-3"><p className="text-xs text-gray-400">Servicios activos</p><p className="font-bold">{detailBiz.services.filter(s=>s.isActive).length}</p></div>
               <div className="bg-gray-50 rounded-xl p-3"><p className="text-xs text-gray-400">Teléfono</p><p className="font-bold text-xs">{detailBiz.phone}</p></div>
               <div className="bg-gray-50 rounded-xl p-3"><p className="text-xs text-gray-400">Email</p><p className="font-bold text-xs truncate">{detailBiz.email}</p></div>
@@ -542,7 +542,7 @@ export const AdminPlansPage: React.FC = () => {
               </div>
               <div className="flex items-center justify-between text-xs text-gray-500">
                 <span>En reserva promedio de S/45:</span>
-                <span className="font-bold text-gray-700">CleanSpot cobra S/{(45 * comms[p] / 100).toFixed(2)}</span>
+                <span className="font-bold text-gray-700">CleanSpot cobra formatCurrency(45 * comms[p] / 100)</span>
               </div>
             </div>
           ))}
@@ -626,7 +626,7 @@ export const AdminReportsPage: React.FC = () => {
                 return (
                   <tr key={r.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium text-gray-800">{biz?.name || 'N/A'}</td>
-                    <td className="px-4 py-3 text-gray-500 text-xs">{r.date}</td>
+                    <td className="px-4 py-3 text-gray-500 text-xs">{formatDateLabel(r.date)}</td>
                     <td className="px-4 py-3 text-right font-bold text-green-600">{formatCurrency(r.totalAmount)}</td>
                     <td className="px-4 py-3 text-right font-bold text-[#2563EB]">{formatCurrency(r.commission)}</td>
                   </tr>

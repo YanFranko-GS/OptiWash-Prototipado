@@ -16,6 +16,8 @@ interface AppStore {
   currentUserId: string | null;
   platformConfig: PlatformConfig;
   filters: AppFilters;
+  /** true una vez que el dispositivo ya vio el Onboarding (Splash → Onboarding solo aparece la primera vez). */
+  hasSeenOnboarding: boolean;
 
   // Auth
   login: (email: string, password: string) => User | null;
@@ -65,6 +67,9 @@ interface AppStore {
 
   // Reset
   resetToInitialData: () => void;
+
+  // Onboarding
+  markOnboardingSeen: () => void;
 }
 
 const INITIAL = {
@@ -76,6 +81,7 @@ const INITIAL = {
   currentUserId: null,
   platformConfig: INITIAL_PLATFORM_CONFIG,
   filters: DEFAULT_FILTERS,
+  hasSeenOnboarding: false,
 };
 
 export const useStore = create<AppStore>()(
@@ -185,27 +191,41 @@ export const useStore = create<AppStore>()(
       })),
 
       resetToInitialData: () => set({ ...INITIAL }),
+
+      markOnboardingSeen: () => set({ hasSeenOnboarding: true }),
     }),
     {
       name: 'optiwash_v2',
-      version: 2,
+      version: 4,
       migrate: (persisted) => {
         const state = persisted as Partial<AppStore> & Record<string, unknown>;
         if (Array.isArray(state.users)) {
           state.users = (state.users as User[]).map(u => ({
             ...u,
             vehicles: u.vehicles ?? [],
-            paymentMethods: u.paymentMethods ?? [],
+            paymentMethods: (u.paymentMethods ?? []).map(pm => ({
+              ...pm,
+              brand: (pm.brand as string) === 'Amex' || pm.brand === 'Visa' || pm.brand === 'Mastercard' || pm.brand === 'Diners' ? pm.brand : 'Visa',
+            })),
           }));
         }
         if (Array.isArray(state.businesses)) {
           state.businesses = (state.businesses as Business[]).map(b => ({
             ...b,
             blockedSlots: b.blockedSlots ?? [],
+            // Las versiones anteriores usaban 'app' como método genérico de billetera digital; lo migramos a Yape.
+            acceptedPayments: (b.acceptedPayments as string[]).map(p => (p === 'app' ? 'yape' : p)) as Business['acceptedPayments'],
+          }));
+        }
+        if (Array.isArray(state.reservations)) {
+          state.reservations = (state.reservations as Reservation[]).map(r => ({
+            ...r,
+            paymentMethod: (r.paymentMethod as string) === 'app' ? 'yape' : r.paymentMethod,
           }));
         }
         if (!state.platformConfig) state.platformConfig = INITIAL_PLATFORM_CONFIG;
         if (!state.filters) state.filters = DEFAULT_FILTERS;
+        if (typeof state.hasSeenOnboarding !== 'boolean') state.hasSeenOnboarding = true;
         return state;
       },
     }

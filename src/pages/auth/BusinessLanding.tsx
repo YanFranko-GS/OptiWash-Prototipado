@@ -7,6 +7,7 @@ import { Search, Bell, Camera, Clock, Check, Building2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
 import { Button, Input, Textarea, Select, Logo } from '../../components/ui';
+import { handleImgError, formatPeruPhone } from '../../utils';
 import type { Business, WeeklySchedule } from '../../types';
 
 const DEFAULT_SCHEDULE: WeeklySchedule[] = [
@@ -42,6 +43,7 @@ const formSchema = z.object({
   ruc: z.string().regex(/^\d{11}$/, 'RUC debe tener 11 dígitos'),
   category: z.string().min(1, 'Selecciona una categoría'),
   address: z.string().min(5, 'Dirección requerida'),
+  phone: z.string().regex(/^9\d{8}$/, 'Celular debe empezar con 9 y tener 9 dígitos'),
   services: z.string().min(5, 'Describe al menos un servicio'),
   openTime: z.string(),
   closeTime: z.string(),
@@ -75,7 +77,7 @@ const BusinessLandingPage: React.FC = () => {
     const newBusiness: Business = {
       id: businessId, name: data.businessName, address: data.address, district: 'Lima',
       ruc: data.ruc, lat: -12.0464 + (Math.random()-0.5)*0.08, lng: -77.0428 + (Math.random()-0.5)*0.08,
-      phone: '999 999 999', email: data.ownerEmail, photos: ['https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=800'],
+      phone: formatPeruPhone(data.phone), email: data.ownerEmail, photos: ['https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=800'],
       description: data.services, schedule: DEFAULT_SCHEDULE.map(s => s.closed ? s : { ...s, open: data.openTime, close: data.closeTime }),
       services: [], promotions: [], rating: 0, totalReviews: 0,
       membership: selectedPlan as 'free' | 'pro' | 'max', status: 'pending', ownerId: owner.id,
@@ -130,7 +132,7 @@ const BusinessLandingPage: React.FC = () => {
             </div>
           </div>
           <div className="relative">
-            <img src="https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=600" alt="" className="rounded-2xl shadow-xl w-full h-64 object-cover" />
+            <img onError={handleImgError} src="https://images.unsplash.com/photo-1601362840469-51e4d8d58785?w=600" alt="" className="rounded-2xl shadow-xl w-full h-64 object-cover" />
             <div className="absolute -bottom-4 -left-4 bg-white rounded-2xl shadow-lg p-3 flex items-center gap-2">
               <div className="w-9 h-9 bg-yellow-50 rounded-xl flex items-center justify-center">⚡</div>
               <div>
@@ -185,7 +187,7 @@ const BusinessLandingPage: React.FC = () => {
           <form onSubmit={onSubmit} className="space-y-4 mt-5">
             <div className="grid md:grid-cols-2 gap-4">
               <Input label="Nombre Comercial del Negocio" placeholder="Ej. El Brillo de Lima" error={errors.businessName?.message} {...register('businessName')} />
-              <Input label="RUC (11 dígitos)" placeholder="10XXXXXXXXX" error={errors.ruc?.message} {...register('ruc')} />
+              <Input label="RUC (11 dígitos)" placeholder="10XXXXXXXXX" inputMode="numeric" maxLength={11} error={errors.ruc?.message} {...register('ruc')} />
             </div>
             <div className="grid md:grid-cols-2 gap-4">
               <Select label="Categoría" options={[
@@ -195,8 +197,10 @@ const BusinessLandingPage: React.FC = () => {
                 { value: 'Lavado Express', label: 'Lavado Express' },
                 { value: 'Premium', label: 'Premium' },
               ]} error={errors.category?.message} {...register('category')} />
-              <Input label="Dirección Exacta (Lima)" placeholder="Av. Los Jazmines 456, Surco" error={errors.address?.message} {...register('address')} />
+              <Input label="Celular de contacto (Yape/Plin)" placeholder="987 654 321" inputMode="numeric" maxLength={9}
+                error={errors.phone?.message} {...register('phone')} />
             </div>
+            <Input label="Dirección Exacta (Lima)" placeholder="Av. Los Jazmines 456, Surco" error={errors.address?.message} {...register('address')} />
 
             <div>
               <label className="text-sm font-bold text-gray-800 mb-2 block">Fotos del Negocio (Mínimo 3)</label>
@@ -219,7 +223,7 @@ const BusinessLandingPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-sm font-bold text-gray-800 mb-1.5 block">⭐ Servicios Principales</label>
+              <label className="text-sm font-bold text-gray-800 mb-1.5 block">Servicios principales</label>
               <Textarea placeholder="Ej. Lavado de salón, Encerado orbital, Lavado de motor, Tratamiento cerámico..." rows={3}
                 error={errors.services?.message} {...register('services')} />
               <p className="text-xs text-gray-400 mt-1">Podrás configurar precios y duraciones detalladas una vez que tu cuenta sea aprobada.</p>

@@ -3,7 +3,7 @@ import { Tag, Trash2, ChevronRight, Lock, Plus, History, BarChart2 } from 'lucid
 import { toast } from 'sonner';
 import { useStore } from '../../stores/appStore';
 import { Button, Input, Textarea, Badge, Card, Modal, EmptyState } from '../../components/ui';
-import { cn } from '../../utils';
+import { cn, handleImgError } from '../../utils';
 import type { Promotion } from '../../types';
 
 const DAYS = ['L','M','X','J','V','S','D'];
@@ -180,7 +180,7 @@ const PromotionsPage: React.FC = () => {
         <div className="space-y-4">
           <Card className="p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-bold text-gray-900 text-sm">📱 Vista Previa de Usuario</h3>
+              <h3 className="font-bold text-gray-900 text-sm">Vista Previa del Cliente</h3>
               <Badge color="green">En vivo</Badge>
             </div>
             <p className="text-xs text-gray-400 mb-3">Así es como los clientes verán tu oferta en el mapa</p>
@@ -188,14 +188,14 @@ const PromotionsPage: React.FC = () => {
             {/* Phone mockup */}
             <div className="bg-gray-900 rounded-2xl p-2">
               <div className="bg-gray-100 rounded-xl overflow-hidden relative h-64">
-                <img src="https://images.unsplash.com/photo-1531968455001-5c5272a41129?w=400" alt="" className="w-full h-full object-cover opacity-70" />
+                <img onError={handleImgError} src="https://images.unsplash.com/photo-1531968455001-5c5272a41129?w=400" alt="" className="w-full h-full object-cover opacity-70" />
                 <div className="absolute top-3 right-3 bg-[#2563EB] text-white text-xs font-bold px-2 py-1 rounded-full">
                   {valueLabel || '-15%'}
                 </div>
                 <div className="absolute bottom-0 left-0 right-0 bg-white rounded-t-2xl p-3">
                   <Badge color="orange" className="mb-1">PROMOCIÓN ESPECIAL</Badge>
                   <p className="font-bold text-gray-900 text-sm">{title || 'Lavado VIP Express'}</p>
-                  <p className="text-xs text-gray-400 flex items-center gap-1">⭐⭐⭐⭐⭐ (48 reseñas)</p>
+                  <p className="text-xs text-gray-400 flex items-center gap-1">★★★★★ (48 reseñas)</p>
                   <button className="w-full mt-2 bg-[#2563EB] text-white text-xs font-bold py-2 rounded-full pointer-events-none">Reservar Ahora</button>
                 </div>
               </div>

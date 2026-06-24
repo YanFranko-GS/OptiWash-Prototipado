@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useStore } from '../stores/appStore';
 import { CustomerLayout, BusinessLayout, AdminLayout, MobilePage } from '../components/layout/Layouts';
+import { NetworkStatusBar } from '../components/NetworkStatusBar';
 
 import { SplashPage, OnboardingPage, RegisterPage, LoginPage } from '../pages/auth/AuthPages';
 import BusinessLandingPage from '../pages/auth/BusinessLanding';
@@ -57,11 +58,12 @@ const NotFound: React.FC = () => (
 );
 
 const AppRouter: React.FC = () => {
-  const { getCurrentUser } = useStore();
+  const { getCurrentUser, hasSeenOnboarding } = useStore();
   const user = getCurrentUser();
 
   return (
     <BrowserRouter>
+      <NetworkStatusBar />
       <ResetButton />
       <Routes>
         <Route path="/" element={
@@ -69,7 +71,7 @@ const AppRouter: React.FC = () => {
             user.role === 'admin' ? <Navigate to="/admin/dashboard" replace /> :
             user.role === 'business' ? <Navigate to="/business/dashboard" replace /> :
             <Navigate to="/home" replace />
-          ) : <Navigate to="/login" replace />
+          ) : hasSeenOnboarding ? <Navigate to="/login" replace /> : <Navigate to="/splash" replace />
         } />
         <Route path="/splash" element={<MobilePage><SplashPage /></MobilePage>} />
         <Route path="/onboarding" element={<MobilePage><OnboardingPage /></MobilePage>} />
