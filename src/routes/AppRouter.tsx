@@ -38,16 +38,16 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; role?: 'customer' | 
   }
   return <>{children}</>;
 };
-
-const ResetButton: React.FC = () => {
-  const { resetToInitialData } = useStore();
-  return (
-    <button onClick={() => { resetToInitialData(); window.location.href = '/login'; }}
-      className="fixed bottom-3 right-3 z-50 bg-gray-800 text-white text-xs px-3 py-1.5 rounded-full opacity-30 hover:opacity-100 transition-opacity">
-      Reset
-    </button>
-  );
-};
+// Nose para que sirve esto, pero lo dejo comentado por si acaso
+// const ResetButton: React.FC = () => {
+//   const { resetToInitialData } = useStore();
+//   return (
+//     <button onClick={() => { resetToInitialData(); window.location.href = '/login'; }}
+//       className="fixed bottom-3 right-3 z-50 bg-gray-800 text-white text-xs px-3 py-1.5 rounded-full opacity-30 hover:opacity-100 transition-opacity">
+//       Reset
+//     </button>
+//   );
+// };
 
 const NotFound: React.FC = () => (
   <div className="flex flex-col items-center justify-center h-screen bg-gray-50">
@@ -64,7 +64,8 @@ const AppRouter: React.FC = () => {
   return (
     <BrowserRouter>
       <NetworkStatusBar />
-      <ResetButton />
+      {/* Nose para que sirve esto, pero lo dejo comentado por si acaso */}
+      {/* <ResetButton /> */}
       <Routes>
         <Route path="/" element={
           user ? (
