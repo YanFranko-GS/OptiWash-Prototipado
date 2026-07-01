@@ -32,8 +32,8 @@ export const Button: React.FC<BtnProps> = ({ variant = 'primary', size = 'md', l
   const variants = {
     primary: 'bg-[#2563EB] text-white hover:bg-[#1D4ED8] shadow-sm',
     orange: 'bg-[#F97316] text-white hover:bg-[#EA6C0A] shadow-sm',
-    outline: 'border-2 border-gray-200 text-gray-700 hover:bg-gray-50 bg-white',
-    ghost: 'text-gray-600 hover:bg-gray-100',
+    outline: 'border-2 border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-white/5 bg-white dark:bg-transparent',
+    ghost: 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-white/10',
     danger: 'bg-red-500 text-white hover:bg-red-600',
     white: 'bg-white text-gray-800 shadow hover:shadow-md',
   };
@@ -60,11 +60,11 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 }
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(({ label, error, leftIcon, className, ...props }, ref) => (
   <div className="w-full">
-    {label && <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>}
+    {label && <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{label}</label>}
     <div className="relative">
-      {leftIcon && <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB]">{leftIcon}</span>}
+      {leftIcon && <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#2563EB] dark:text-blue-400">{leftIcon}</span>}
       <input ref={ref}
-        className={cn('w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB] transition-all',
+        className={cn('w-full bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 dark:text-white dark:placeholder-gray-500 rounded-xl px-4 py-3 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB] transition-all',
           leftIcon ? 'pl-10' : '', error ? 'border-red-400' : '', className)}
         {...props}
       />
@@ -78,9 +78,9 @@ Input.displayName = 'Input';
 interface TAProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> { label?: string; error?: string; }
 export const Textarea = React.forwardRef<HTMLTextAreaElement, TAProps>(({ label, error, className, ...props }, ref) => (
   <div className="w-full">
-    {label && <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>}
+    {label && <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{label}</label>}
     <textarea ref={ref}
-      className={cn('w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB] transition-all resize-none',
+      className={cn('w-full bg-white dark:bg-white/5 border border-gray-200 dark:border-white/15 dark:text-white dark:placeholder-gray-500 rounded-xl px-4 py-3 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 focus:border-[#2563EB] transition-all resize-none',
         error ? 'border-red-400' : '', className)}
       {...props}
     />
@@ -103,14 +103,14 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/50" onClick={onClose} />
+            className="absolute inset-0 bg-black/50 dark:bg-black/70" onClick={onClose} />
           <motion.div initial={{ opacity: 0, scale: 0.95, y: 10 }} animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className={cn('relative bg-white rounded-2xl shadow-2xl w-full z-10 max-h-[90vh] overflow-y-auto', sizes[size])}>
+            className={cn('relative bg-white dark:bg-[#0F172A] dark:border dark:border-white/10 rounded-2xl shadow-2xl w-full z-10 max-h-[90vh] overflow-y-auto', sizes[size])}>
             {title && (
-              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
-                <h2 className="text-base font-bold text-gray-900">{title}</h2>
-                <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-white/10">
+                <h2 className="text-base font-bold text-gray-900 dark:text-white">{title}</h2>
+                <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 text-gray-400 dark:text-gray-500">
                   <X size={18} />
                 </button>
               </div>
@@ -148,9 +148,12 @@ export const RatingStars: React.FC<RatingProps> = ({ rating, size = 16, interact
 interface BadgeProps { children: React.ReactNode; color?: 'blue' | 'green' | 'orange' | 'red' | 'gray' | 'purple'; className?: string; }
 export const Badge: React.FC<BadgeProps> = ({ children, color = 'gray', className }) => {
   const colors = {
-    blue: 'bg-blue-100 text-blue-700', green: 'bg-green-100 text-green-700',
-    orange: 'bg-orange-100 text-orange-600', red: 'bg-red-100 text-red-600',
-    gray: 'bg-gray-100 text-gray-600', purple: 'bg-purple-100 text-purple-700',
+    blue: 'bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300',
+    green: 'bg-green-100 dark:bg-green-500/15 text-green-700 dark:text-green-300',
+    orange: 'bg-orange-100 dark:bg-orange-500/15 text-orange-600 dark:text-orange-300',
+    red: 'bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-300',
+    gray: 'bg-gray-100 dark:bg-white/10 text-gray-600 dark:text-gray-300',
+    purple: 'bg-purple-100 dark:bg-purple-500/15 text-purple-700 dark:text-purple-300',
   };
   return <span className={cn('inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold', colors[color], className)}>{children}</span>;
 };
@@ -158,17 +161,17 @@ export const Badge: React.FC<BadgeProps> = ({ children, color = 'gray', classNam
 // ─── Toggle ────────────────────────────────────────────────────────────────────
 export const Toggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label?: string }> = ({ checked, onChange, label }) => (
   <label className="flex items-center gap-2 cursor-pointer">
-    <div onClick={() => onChange(!checked)} className={cn('w-10 h-5.5 rounded-full transition-colors relative', checked ? 'bg-[#2563EB]' : 'bg-gray-300')}
+    <div onClick={() => onChange(!checked)} className={cn('w-10 h-5.5 rounded-full transition-colors relative', checked ? 'bg-[#2563EB]' : 'bg-gray-300 dark:bg-white/15')}
       style={{ height: '22px' }}>
       <div className={cn('absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform', checked ? 'translate-x-5' : 'translate-x-0.5')} />
     </div>
-    {label && <span className="text-sm text-gray-700">{label}</span>}
+    {label && <span className="text-sm text-gray-700 dark:text-gray-300">{label}</span>}
   </label>
 );
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 export const Skeleton: React.FC<{ className?: string }> = ({ className }) => (
-  <div className={cn('animate-pulse bg-gray-200 rounded-lg', className)} />
+  <div className={cn('animate-pulse bg-gray-200 dark:bg-white/10 rounded-lg', className)} />
 );
 
 // ─── Stepper ───────────────────────────────────────────────────────────────────
@@ -195,11 +198,11 @@ export const Stepper: React.FC<{ steps: string[]; current: number }> = ({ steps,
 
 // ─── Tabs (pill style like PDF page 8) ────────────────────────────────────────
 export const PillTabs: React.FC<{ tabs: string[]; active: string; onChange: (t: string) => void }> = ({ tabs, active, onChange }) => (
-  <div className="flex bg-gray-100 rounded-xl p-1 gap-1">
+  <div className="flex bg-gray-100 dark:bg-white/5 rounded-xl p-1 gap-1">
     {tabs.map(t => (
       <button key={t} onClick={() => onChange(t)}
         className={cn('flex-1 py-2 px-4 rounded-lg text-sm font-semibold transition-all',
-          active === t ? 'bg-white text-[#2563EB] shadow-sm' : 'text-gray-500 hover:text-gray-700')}>
+          active === t ? 'bg-white dark:bg-[#0F172A] text-[#2563EB] dark:text-blue-400 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200')}>
         {t}
       </button>
     ))}
@@ -209,9 +212,9 @@ export const PillTabs: React.FC<{ tabs: string[]; active: string; onChange: (t: 
 // ─── Bottom Nav (mobile, PDF page 8) ──────────────────────────────────────────
 export const EmptyState: React.FC<{ icon: React.ReactNode; title: string; desc: string; action?: React.ReactNode }> = ({ icon, title, desc, action }) => (
   <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-    <div className="w-16 h-16 bg-gray-100 rounded-2xl flex items-center justify-center text-gray-400 mb-4">{icon}</div>
-    <h3 className="font-bold text-gray-800 mb-1">{title}</h3>
-    <p className="text-sm text-gray-500 max-w-xs mb-4">{desc}</p>
+    <div className="w-16 h-16 bg-gray-100 dark:bg-white/5 rounded-2xl flex items-center justify-center text-gray-400 dark:text-gray-500 mb-4">{icon}</div>
+    <h3 className="font-bold text-gray-800 dark:text-white mb-1">{title}</h3>
+    <p className="text-sm text-gray-500 dark:text-gray-400 max-w-xs mb-4">{desc}</p>
     {action}
   </div>
 );
@@ -221,7 +224,7 @@ export const Card: React.FC<{ children: React.ReactNode; className?: string; hov
   <motion.div
     whileHover={hover ? { y: -2, boxShadow: '0 8px 24px rgba(0,0,0,0.1)' } : undefined}
     onClick={onClick}
-    className={cn('bg-white rounded-2xl shadow-sm border border-gray-100', onClick && 'cursor-pointer', className)}>
+    className={cn('bg-white dark:bg-[#0F172A] dark:border-white/10 rounded-2xl shadow-sm border border-gray-100 transition-colors', onClick && 'cursor-pointer', className)}>
     {children}
   </motion.div>
 );
@@ -230,9 +233,9 @@ export const Card: React.FC<{ children: React.ReactNode; className?: string; hov
 interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> { label?: string; error?: string; options: { value: string; label: string }[]; }
 export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(({ label, error, options, className, ...props }, ref) => (
   <div className="w-full">
-    {label && <label className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>}
+    {label && <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">{label}</label>}
     <select ref={ref}
-      className={cn('w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30', error ? 'border-red-400' : '', className)}
+      className={cn('w-full bg-white dark:bg-white/5 dark:text-white border border-gray-200 dark:border-white/15 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30', error ? 'border-red-400' : '', className)}
       {...(props as object)}>
       {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
     </select>
@@ -262,8 +265,8 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         danger ? 'bg-red-50 text-red-500' : 'bg-blue-50 text-[#2563EB]')}>
         {icon || (danger ? <AlertTriangle size={24} /> : <Info size={24} />)}
       </div>
-      <h3 className="font-extrabold text-gray-900 text-lg mb-1">{title}</h3>
-      <p className="text-sm text-gray-500 mb-5">{message}</p>
+      <h3 className="font-extrabold text-gray-900 dark:text-white text-lg mb-1">{title}</h3>
+      <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">{message}</p>
       <div className="flex gap-3">
         <Button variant="outline" onClick={onClose} className="flex-1 rounded-full">{cancelLabel}</Button>
         <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} className="flex-1 rounded-full">{confirmLabel}</Button>
@@ -303,21 +306,21 @@ export const NotificationsDropdown: React.FC<NotificationsDropdownProps> = ({ no
 
   return (
     <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(o => !o)} className="p-2 rounded-xl hover:bg-gray-100 text-gray-500 relative">
+      <button onClick={() => setOpen(o => !o)} className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-white/10 text-gray-500 dark:text-gray-400 relative">
         <Bell size={18} />
         {unread > 0 && <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />}
       </button>
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.97 }}
-            className="absolute right-0 mt-2 w-80 bg-white rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-              <p className="font-bold text-gray-900 text-sm">Notificaciones</p>
+            className="absolute right-0 mt-2 w-80 bg-white dark:bg-[#0F172A] dark:border-white/10 rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-white/10">
+              <p className="font-bold text-gray-900 dark:text-white text-sm">Notificaciones</p>
               {unread > 0 && (
                 <button onClick={onMarkAllRead} className="text-xs text-blue-600 font-semibold">Marcar todo leído</button>
               )}
             </div>
-            <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
+            <div className="max-h-80 overflow-y-auto divide-y divide-gray-50 dark:divide-white/5">
               {notifications.length === 0 ? (
                 <p className="text-sm text-gray-400 text-center py-6">Sin notificaciones</p>
               ) : (
@@ -326,12 +329,12 @@ export const NotificationsDropdown: React.FC<NotificationsDropdownProps> = ({ no
                   const ItemIcon = cfg.icon;
                   return (
                     <button key={n.id} onClick={() => onItemClick?.(n.id)}
-                      className={cn('w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-gray-50 transition-colors', !n.read && 'bg-blue-50/40')}>
+                      className={cn('w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-gray-50 dark:hover:bg-white/5 transition-colors', !n.read && 'bg-blue-50/40 dark:bg-blue-500/10')}>
                       <span className={cn('w-9 h-9 rounded-xl flex items-center justify-center shrink-0', cfg.bg, cfg.color)}><ItemIcon size={16} /></span>
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-gray-800">{n.title}</p>
-                        <p className="text-xs text-gray-500 line-clamp-2">{n.message}</p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">{n.time}</p>
+                        <p className="text-sm font-bold text-gray-800 dark:text-white">{n.title}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2">{n.message}</p>
+                        <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">{n.time}</p>
                       </div>
                       {!n.read && <span className="w-2 h-2 bg-blue-600 rounded-full mt-1.5 shrink-0" />}
                     </button>

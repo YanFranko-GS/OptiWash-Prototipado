@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Banknote, Copy, CheckCircle2, MapPin } from 'lucide-react';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { Modal, Button } from '../ui';
 import { formatCurrency, generatePickupCode, cn } from '../../utils';
 
@@ -38,7 +38,7 @@ export const CashCodeModal: React.FC<CashCodeModalProps> = ({ isOpen, onClose, a
   }, [isOpen]);
 
   const handleCopy = () => {
-    navigator.clipboard?.writeText(code).then(() => toast.success('Código copiado'));
+    navigator.clipboard?.writeText(code).then(() => ow.success('Código copiado'));
   };
 
   return (

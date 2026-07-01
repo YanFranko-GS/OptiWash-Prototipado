@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronLeft, Camera, X, ThumbsUp, ThumbsDown, CheckCircle, Star, Droplets, Clock, CalendarCheck, Shield, Zap, Award } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { Button, Textarea, RatingStars } from '../../components/ui';
 import { cn, handleImgError, formatLongDate } from '../../utils';
@@ -59,15 +59,15 @@ const LeaveReviewPage: React.FC = () => {
   const toggleTag = (tag: string) => setSelectedTags(t => t.includes(tag) ? t.filter(x => x !== tag) : [...t, tag]);
 
   const handleAddPhoto = () => {
-    if (photos.length >= 3) { toast.error('Máximo 3 fotos'); return; }
+    if (photos.length >= 3) { ow.error('Máximo 3 fotos'); return; }
     setPhotos(p => [...p, PLACEHOLDER_PHOTO]);
-    toast.success('Foto de muestra añadida');
+    ow.success('Foto de muestra añadida');
   };
 
   const handlePublish = () => {
-    if (rating === 0) { toast.error('Selecciona al menos 1 estrella'); return; }
-    if (comment.trim().length < 10) { toast.error('Escribe al menos 10 caracteres en tu comentario'); return; }
-    if (recommend === null) { toast.error('Indica si recomendarías este carwash'); return; }
+    if (rating === 0) { ow.error('Selecciona al menos 1 estrella'); return; }
+    if (comment.trim().length < 10) { ow.error('Escribe al menos 10 caracteres en tu comentario'); return; }
+    if (recommend === null) { ow.error('Indica si recomendarías este carwash'); return; }
 
     const sentiment: Review['sentiment'] = rating >= 4 ? 'Positivo' : rating === 3 ? 'Neutral' : 'Crítico';
     const tagNote = selectedTags.length ? ` Destacado: ${selectedTags.join(', ')}.` : '';
@@ -79,7 +79,7 @@ const LeaveReviewPage: React.FC = () => {
     };
     runPublish(
       () => addReview(review),
-      { loadingMsg: 'Publicando tu reseña…', successMsg: '¡Reseña publicada! Gracias por tu opinión.', minMs: 900,
+      { loadingMsg: 'Publicando tu reseña…', successMsg: '¡Reseña publicada!', minMs: 900,
         onSuccess: () => navigate('/my-reservations') }
     );
   };

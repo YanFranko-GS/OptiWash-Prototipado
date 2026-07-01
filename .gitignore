@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Vercel
+.vercel
+
+# GitHub Actions local artifacts
+.github/workflows/*.local.yml

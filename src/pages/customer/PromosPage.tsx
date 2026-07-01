@@ -4,10 +4,10 @@ import {
   Gift, Copy, Share2, TrendingUp, Clock, Ticket, Star,
   CheckCircle2, History, Users, Zap, Tag, Droplets,
   Trophy, ArrowRight, Sparkles, ChevronRight, Crown,
-  Flame, Timer, BadgePercent
+  Flame, Timer, BadgePercent, ShoppingBag
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { formatCountdown, formatCurrency, cn, getMockNotifications, handleImgError, formatDateLabel } from '../../utils';
 import { Badge, NotificationsDropdown, Modal, EmptyState, Button } from '../../components/ui';
@@ -16,70 +16,42 @@ import { Skeleton } from '../../components/ui';
 
 // ─── Datos de cupones ────────────────────────────────────────────────────────
 
-interface Coupon {
-  code: string;
-  title: string;
-  subtitle: string;
-  desc: string;
-  daysLeft: number;
-  gradient: string;
-  accent: string;
-  badge?: string;
-}
-
-const ACTIVE_COUPONS: Coupon[] = [
-  {
-    code: 'CLEAN20',
-    title: '20%',
-    subtitle: 'DESCUENTO',
-    desc: 'En cualquier lavado exterior',
-    daysLeft: 2,
-    gradient: 'from-[#1D4ED8] via-[#2563EB] to-[#7C3AED]',
-    accent: 'bg-[#7C3AED]',
-    badge: 'Por vencer',
-  },
-  {
-    code: 'PROWEEK',
-    title: 'S/15',
-    subtitle: 'GRATIS',
-    desc: 'Descuento directo en siguiente visita',
-    daysLeft: 5,
-    gradient: 'from-emerald-500 via-teal-500 to-cyan-600',
-    accent: 'bg-cyan-600',
-  },
-  {
-    code: 'NEWUSER',
-    title: '1er',
-    subtitle: 'LAVADO',
-    desc: 'Lavado básico gratis hasta S/ 25',
-    daysLeft: 30,
-    gradient: 'from-orange-500 via-rose-500 to-pink-600',
-    accent: 'bg-pink-600',
-    badge: 'Bienvenida',
-  },
-];
+import type { Coupon } from '../../types';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function getUrgencyLevel(daysLeft: number): 'critical' | 'soon' | 'ok' {
-  if (daysLeft <= 1) return 'critical';
-  if (daysLeft <= 3) return 'soon';
+function getDaysLeft(expiresAt: string): number {
+  return Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 86400000));
+}
+
+function getUrgencyLevel(expiresAt: string): 'critical' | 'soon' | 'ok' {
+  const days = getDaysLeft(expiresAt);
+  if (days <= 1) return 'critical';
+  if (days <= 3) return 'soon';
   return 'ok';
 }
 
-// ─── Sub-componentes ─────────────────────────────────────────────────────────
+// ─── CouponCard ───────────────────────────────────────────────────────────────
 
-const CouponCard: React.FC<{ coupon: Coupon; copied: boolean; onCopy: () => void; index: number }> = ({ coupon, copied, onCopy, index }) => {
-  const urgency = getUrgencyLevel(coupon.daysLeft);
+const CouponCard: React.FC<{
+  coupon: Coupon;
+  alreadyUsed: boolean;
+  copied: boolean;
+  onCopy: () => void;
+  onUseNow: () => void;
+  index: number;
+}> = ({ coupon, alreadyUsed, copied, onCopy, onUseNow, index }) => {
+  const urgency = getUrgencyLevel(coupon.expiresAt);
+  const daysLeft = getDaysLeft(coupon.expiresAt);
+  const usesLeft = coupon.maxUses != null ? coupon.maxUses - coupon.usedBy.length : null;
+
   return (
-    <motion.div key={coupon.code}
+    <motion.div
       initial={{ opacity: 0, y: 16, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ delay: index * 0.08, type: 'spring', stiffness: 220, damping: 20 }}
-      className="relative flex rounded-2xl overflow-hidden shadow-md">
-
-      {/* Left — discount display */}
-      <div className={cn('bg-gradient-to-br flex flex-col items-center justify-center px-5 py-5 min-w-[96px] relative', coupon.gradient)}>
+      className={cn('relative flex rounded-2xl overflow-hidden shadow-md', alreadyUsed && 'opacity-60')}>
+      <div className={cn('bg-gradient-to-br flex flex-col items-center justify-center px-4 py-5 w-24 min-w-[80px] relative shrink-0', coupon.gradient)}>
         {coupon.badge && (
           <span className="absolute top-2 left-1/2 -translate-x-1/2 bg-white/25 text-white text-[8px] font-extrabold px-2 py-0.5 rounded-full tracking-wide whitespace-nowrap">
             {coupon.badge}
@@ -87,45 +59,57 @@ const CouponCard: React.FC<{ coupon: Coupon; copied: boolean; onCopy: () => void
         )}
         <p className="text-3xl font-black text-white leading-none mt-3">{coupon.title}</p>
         <p className="text-[9px] font-extrabold text-white/80 tracking-widest mt-0.5">{coupon.subtitle}</p>
-
-        {/* Perforation dots */}
         <div className="absolute right-0 top-0 bottom-0 flex flex-col items-center justify-around py-1.5">
           {Array.from({ length: 7 }).map((_, i) => (
             <div key={i} className="w-2.5 h-2.5 rounded-full bg-gray-50 -mr-1.5" />
           ))}
         </div>
       </div>
-
-      {/* Right — info + code + copy */}
-      <div className="flex-1 bg-white px-4 py-3.5 flex flex-col justify-between min-w-0">
+      <div className="flex-1 bg-white px-4 py-3 flex flex-col justify-between min-w-0">
         <div>
-          <p className="font-bold text-gray-900 text-sm leading-tight">{coupon.desc}</p>
+          <p className="font-bold text-gray-900 text-sm leading-tight">{coupon.description}</p>
+          {coupon.minAmount > 0 && (
+            <p className="text-[10px] text-gray-400 mt-0.5">Mín. {formatCurrency(coupon.minAmount)}</p>
+          )}
+          {coupon.applicableCategories.length > 0 && (
+            <p className="text-[10px] text-blue-500 font-semibold mt-0.5">Solo: {coupon.applicableCategories.join(', ')}</p>
+          )}
           <p className={cn('text-xs font-semibold mt-1.5 flex items-center gap-1',
+            alreadyUsed ? 'text-gray-400' :
             urgency === 'critical' ? 'text-red-500' :
             urgency === 'soon' ? 'text-amber-500' : 'text-gray-400')}>
             <Clock size={10} />
-            {urgency === 'critical' ? '¡Último día!' :
-             urgency === 'soon' ? `Vence en ${coupon.daysLeft} días` :
-             `Válido ${coupon.daysLeft} días más`}
+            {alreadyUsed ? 'Ya utilizado' :
+             urgency === 'critical' ? '¡Vence hoy!' :
+             urgency === 'soon' ? `Vence en ${daysLeft} días` :
+             `Válido ${daysLeft} días más`}
+            {usesLeft != null && !alreadyUsed && (
+              <span className="ml-1.5 text-gray-400">· {usesLeft} usos restantes</span>
+            )}
           </p>
         </div>
-        <div className="flex items-center justify-between mt-2.5">
-          <div className="bg-gray-50 rounded-lg px-2.5 py-1.5 border border-dashed border-gray-300">
-            <p className="text-[10px] text-gray-400 font-semibold">CÓDIGO</p>
-            <p className="font-mono font-extrabold text-gray-800 text-sm tracking-wider">{coupon.code}</p>
+        <div className="mt-2.5 space-y-2">
+          <div className="flex items-center gap-2">
+            <div className="flex-1 bg-gray-50 rounded-lg px-2.5 py-1.5 border border-dashed border-gray-300">
+              <p className="text-[9px] text-gray-400 font-semibold">CÓDIGO</p>
+              <p className="font-mono font-extrabold text-gray-800 text-sm tracking-wider">{coupon.code}</p>
+            </div>
+            <motion.button whileTap={{ scale: 0.9 }} onClick={onCopy} disabled={alreadyUsed}
+              className={cn('flex items-center justify-center w-9 h-9 rounded-xl transition-all shrink-0',
+                alreadyUsed ? 'bg-gray-100 text-gray-300' :
+                copied ? 'bg-green-500 text-white' : 'bg-gray-900 text-white hover:bg-gray-700')}>
+              {copied ? <CheckCircle2 size={14} /> : <Copy size={14} />}
+            </motion.button>
           </div>
-          <motion.button
-            whileTap={{ scale: 0.9 }}
-            onClick={onCopy}
-            className={cn('flex items-center gap-1.5 text-xs font-bold px-3.5 py-2.5 rounded-xl transition-all',
-              copied ? 'bg-green-500 text-white' : 'bg-gray-900 text-white hover:bg-gray-700')}>
-            {copied ? <><CheckCircle2 size={12} /> Copiado</> : <><Copy size={12} /> Copiar</>}
-          </motion.button>
+          {!alreadyUsed && (
+            <motion.button whileTap={{ scale: 0.97 }} onClick={onUseNow}
+              className="w-full flex items-center justify-center gap-1.5 py-2 bg-gradient-to-r from-[#1D4ED8] to-[#7C3AED] text-white text-xs font-extrabold rounded-xl hover:opacity-90 transition-opacity">
+              <ShoppingBag size={12} /> Usar en mi próxima reserva
+            </motion.button>
+          )}
         </div>
       </div>
-
-      {/* Urgency pulse for critical */}
-      {urgency === 'critical' && (
+      {urgency === 'critical' && !alreadyUsed && (
         <motion.div animate={{ opacity: [0.5, 0, 0.5] }} transition={{ duration: 2, repeat: Infinity }}
           className="absolute inset-0 rounded-2xl border-2 border-red-400 pointer-events-none" />
       )}
@@ -133,11 +117,9 @@ const CouponCard: React.FC<{ coupon: Coupon; copied: boolean; onCopy: () => void
   );
 };
 
-// ─── Main page ────────────────────────────────────────────────────────────────
-
 const PromosPage: React.FC = () => {
   const navigate = useNavigate();
-  const { getCurrentUser, flashOffers, getBusiness, getMyReservations } = useStore();
+  const { getCurrentUser, flashOffers, getBusiness, getMyReservations, getActiveCoupons } = useStore();
   const user = getCurrentUser();
   const [, setTick] = useState(0);
   const [notifications, setNotifications] = useState(() => getMockNotifications('customer'));
@@ -152,10 +134,24 @@ const PromosPage: React.FC = () => {
 
   if (!user) return null;
 
+  const activeCoupons = getActiveCoupons();
+  const usedCouponIds = new Set(
+    activeCoupons
+      .filter(c => c.usedBy.includes(user.id))
+      .map(c => c.id)
+  );
+
   const handleCopy = (code: string) => {
     navigator.clipboard?.writeText(code)
-      .then(() => { setCopiedCode(code); toast.success(`Código "${code}" copiado al portapapeles`); setTimeout(() => setCopiedCode(null), 2500); })
-      .catch(() => { toast.info(`Tu código: ${code}`); });
+      .then(() => { setCopiedCode(code); ow.success(`Código "${code}" copiado`); setTimeout(() => setCopiedCode(null), 2500); })
+      .catch(() => ow.info(`Tu código: ${code}`));
+  };
+
+  const handleUseNow = (coupon: Coupon) => {
+    // Navigate to home and pre-populate coupon code via sessionStorage
+    sessionStorage.setItem('pendingCoupon', coupon.code);
+    ow.success(`Cupón "${coupon.code}" listo para usar — elige tu servicio y aplícalo en el paso de pago`);
+    navigate('/home');
   };
 
   const handleShare = () => {
@@ -163,14 +159,14 @@ const PromosPage: React.FC = () => {
     if (navigator.share) {
       navigator.share({ title: 'OptiWash', text, url: 'https://optiwash.pe' }).catch(() => {});
     } else {
-      navigator.clipboard?.writeText(text).then(() => toast.success('Enlace copiado para compartir'));
+      navigator.clipboard?.writeText(text).then(() => ow.success('Enlace copiado para compartir'));
     }
   };
 
   const handleReserve = (offer: typeof flashOffers[0]) => {
     const business = getBusiness(offer.businessId);
-    if (!business) { toast.error('Negocio no disponible'); return; }
-    toast.success(`¡${offer.discountPct}% OFF aplicado en ${business.name}!`);
+    if (!business) { ow.error('Negocio no disponible'); return; }
+    ow.success(`¡${offer.discountPct}% OFF aplicado en ${business.name}!`);
     navigate(`/reserve/${business.id}`);
   };
 
@@ -227,7 +223,7 @@ const PromosPage: React.FC = () => {
                   <h1 className="text-2xl font-black text-white leading-tight">
                     Hola, {user.name.split(' ')[0]} 👋
                   </h1>
-                  <p className="text-blue-200 text-sm mt-0.5">Tienes <span className="text-white font-extrabold">{ACTIVE_COUPONS.length} cupones</span> disponibles</p>
+                  <p className="text-blue-200 text-sm mt-0.5">Tienes <span className="text-white font-extrabold">{activeCoupons.filter(c => !usedCouponIds.has(c.id)).length} cupones</span> disponibles</p>
                 </div>
                 <div className="bg-white/10 backdrop-blur rounded-2xl px-3 py-2.5 text-center">
                   <p className="text-yellow-400 text-xl font-extrabold">{user.membership === 'max' ? '20%' : user.membership === 'pro' ? '10%' : '0%'}</p>
@@ -259,14 +255,24 @@ const PromosPage: React.FC = () => {
               <h2 className="font-extrabold text-gray-900 flex items-center gap-2">
                 <Ticket size={16} className="text-[#2563EB]" /> Tus Cupones
               </h2>
-              <span className="text-xs text-gray-400">{ACTIVE_COUPONS.length} activos</span>
+              <span className="text-xs text-gray-400">{activeCoupons.filter(c => !usedCouponIds.has(c.id)).length} activos · {usedCouponIds.size} usados</span>
             </div>
             <div className="space-y-3">
-              {ACTIVE_COUPONS.map((coupon, i) => (
-                <CouponCard key={coupon.code} coupon={coupon} index={i}
-                  copied={copiedCode === coupon.code}
-                  onCopy={() => handleCopy(coupon.code)} />
-              ))}
+              {activeCoupons.length === 0 ? (
+                <div className="bg-white rounded-2xl p-6 text-center border border-gray-100">
+                  <Tag size={28} className="text-gray-300 mx-auto mb-2" />
+                  <p className="text-sm font-semibold text-gray-500">No hay cupones disponibles en este momento</p>
+                </div>
+              ) : (
+                activeCoupons.map((coupon, i) => (
+                  <CouponCard key={coupon.id} coupon={coupon} index={i}
+                    alreadyUsed={usedCouponIds.has(coupon.id)}
+                    copied={copiedCode === coupon.code}
+                    onCopy={() => handleCopy(coupon.code)}
+                    onUseNow={() => handleUseNow(coupon)}
+                  />
+                ))
+              )}
             </div>
           </div>
 

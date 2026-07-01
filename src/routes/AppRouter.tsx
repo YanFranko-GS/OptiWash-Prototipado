@@ -24,7 +24,7 @@ import BusinessReviewsPage from '../pages/business/BusinessReviewsPage';
 import AnalyticsPage from '../pages/business/AnalyticsPage';
 import BusinessSettingsPage from '../pages/business/BusinessSettingsPage';
 
-import { AdminDashboardPage, AdminBusinessesPage, AdminUsersPage, AdminPlansPage, AdminReportsPage, AdminSupportPage } from '../pages/admin/AdminPages';
+import { AdminDashboardPage, AdminBusinessesPage, AdminUsersPage, AdminPlansPage, AdminReportsPage, AdminSupportPage, AdminCouponsPage } from '../pages/admin/AdminPages';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode; role?: 'customer' | 'business' | 'admin' }> = ({ children, role }) => {
   const { getCurrentUser } = useStore();
@@ -38,16 +38,16 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; role?: 'customer' | 
   }
   return <>{children}</>;
 };
-// Nose para que sirve esto, pero lo dejo comentado por si acaso
-// const ResetButton: React.FC = () => {
-//   const { resetToInitialData } = useStore();
-//   return (
-//     <button onClick={() => { resetToInitialData(); window.location.href = '/login'; }}
-//       className="fixed bottom-3 right-3 z-50 bg-gray-800 text-white text-xs px-3 py-1.5 rounded-full opacity-30 hover:opacity-100 transition-opacity">
-//       Reset
-//     </button>
-//   );
-// };
+
+const ResetButton: React.FC = () => {
+  const { resetToInitialData } = useStore();
+  return (
+    <button onClick={() => { resetToInitialData(); window.location.href = '/login'; }}
+      className="fixed bottom-24 right-3 z-50 bg-gray-800 text-white text-xs px-3 py-1.5 rounded-full opacity-30 hover:opacity-100 transition-opacity">
+      Reset
+    </button>
+  );
+};
 
 const NotFound: React.FC = () => (
   <div className="flex flex-col items-center justify-center h-screen bg-gray-50">
@@ -64,8 +64,7 @@ const AppRouter: React.FC = () => {
   return (
     <BrowserRouter>
       <NetworkStatusBar />
-      {/* Nose para que sirve esto, pero lo dejo comentado por si acaso */}
-      {/* <ResetButton /> */}
+      <ResetButton />
       <Routes>
         <Route path="/" element={
           user ? (
@@ -104,6 +103,7 @@ const AppRouter: React.FC = () => {
         <Route path="/admin/plans" element={<ProtectedRoute role="admin"><AdminLayout><AdminPlansPage /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/reports" element={<ProtectedRoute role="admin"><AdminLayout><AdminReportsPage /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/support" element={<ProtectedRoute role="admin"><AdminLayout><AdminSupportPage /></AdminLayout></ProtectedRoute>} />
+        <Route path="/admin/coupons" element={<ProtectedRoute role="admin"><AdminLayout><AdminCouponsPage /></AdminLayout></ProtectedRoute>} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>

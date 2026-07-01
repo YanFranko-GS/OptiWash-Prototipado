@@ -6,6 +6,7 @@ import { useStore } from '../../stores/appStore';
 import { cn } from '../../utils';
 import { getMockNotifications } from '../../utils';
 import { ConfirmModal, NotificationsDropdown, Logo } from '../ui';
+import { ThemeToggle } from '../ThemeToggle';
 
 // ─── MobilePage: centers app-like screens on larger viewports ────────────────
 export const MobilePage: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -92,23 +93,24 @@ const BUSINESS_NAV = [
 export const BusinessLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { getCurrentUser, logout } = useStore();
+  const { getCurrentUser, logout, businessTheme, toggleBusinessTheme } = useStore();
   const user = getCurrentUser();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [notifications, setNotifications] = useState(() => getMockNotifications('business'));
+  const isDark = businessTheme === 'dark';
 
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const Sidebar = (
-    <div className="w-52 bg-white border-r border-gray-100 flex flex-col h-full">
+    <div className="w-52 bg-white dark:bg-[#0F172A] border-r border-gray-100 dark:border-white/10 flex flex-col h-full transition-colors">
       {/* Logo */}
-      <div className="px-5 py-4 border-b border-gray-100">
+      <div className="px-5 py-4 border-b border-gray-100 dark:border-white/10">
         <div className="flex items-center gap-2">
           <Logo size="md" />
-          <span className="font-extrabold text-gray-800">CleanSpot</span>
+          <span className="font-extrabold text-gray-800 dark:text-white">CleanSpot</span>
         </div>
-        <span className="text-xs text-gray-400 mt-0.5 block">Partner Portal</span>
+        <span className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 block">Partner Portal</span>
       </div>
 
       {/* Nav */}
@@ -118,7 +120,7 @@ export const BusinessLayout: React.FC<{ children: React.ReactNode }> = ({ childr
           return (
             <button key={path} onClick={() => { navigate(path); setMobileOpen(false); }}
               className={cn('flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
-                active ? 'bg-[#2563EB] text-white' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800')}>
+                active ? 'bg-[#2563EB] text-white' : 'text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-white/5 hover:text-gray-800 dark:hover:text-white')}>
               <Icon size={17} />
               <span>{label}</span>
               {active && <ChevronRight size={13} className="ml-auto opacity-70" />}
@@ -128,18 +130,18 @@ export const BusinessLayout: React.FC<{ children: React.ReactNode }> = ({ childr
       </nav>
 
       {/* User info + Logout */}
-      <div className="p-3 border-t border-gray-100 space-y-2">
+      <div className="p-3 border-t border-gray-100 dark:border-white/10 space-y-2">
         <div className="flex items-center gap-2 px-2">
-          <div className="w-8 h-8 bg-[#2563EB]/10 rounded-full flex items-center justify-center text-sm font-bold text-[#2563EB] shrink-0">
+          <div className="w-8 h-8 bg-[#2563EB]/10 dark:bg-[#2563EB]/20 rounded-full flex items-center justify-center text-sm font-bold text-[#2563EB] dark:text-blue-300 shrink-0">
             {user?.name.charAt(0)}
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-bold text-gray-800 truncate">{user?.name}</p>
-            <p className="text-xs text-gray-400 truncate">{user?.email}</p>
+            <p className="text-sm font-bold text-gray-800 dark:text-white truncate">{user?.name}</p>
+            <p className="text-xs text-gray-400 dark:text-gray-500 truncate">{user?.email}</p>
           </div>
         </div>
         <button onClick={() => setLogoutOpen(true)}
-          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 hover:bg-red-50 transition-all">
+          className="flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all">
           <LogOut size={17} /> Cerrar sesión
         </button>
       </div>
@@ -147,7 +149,7 @@ export const BusinessLayout: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className={cn('min-h-screen flex bg-gray-50 dark:bg-[#0B1220] transition-colors', isDark && 'dark')}>
       {/* Desktop sidebar */}
       <div className="hidden md:flex">{Sidebar}</div>
 
@@ -162,48 +164,49 @@ export const BusinessLayout: React.FC<{ children: React.ReactNode }> = ({ childr
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
-        <header className="bg-white border-b border-gray-100 px-3 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20 gap-2">
+        <header className="bg-white dark:bg-[#0F172A] border-b border-gray-100 dark:border-white/10 px-3 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-20 gap-2 transition-colors">
           <div className="flex items-center gap-3 min-w-0">
-            <button className="md:hidden p-1.5 rounded-lg hover:bg-gray-100 shrink-0" onClick={() => setMobileOpen(true)}>
+            <button className="md:hidden p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 shrink-0 text-gray-700 dark:text-gray-300" onClick={() => setMobileOpen(true)}>
               <Menu size={20} />
             </button>
             <div className="flex items-center gap-2 min-w-0">
               <Logo size="sm" />
-              <span className="font-extrabold text-gray-800 text-sm truncate">CleanSpot</span>
+              <span className="font-extrabold text-gray-800 dark:text-white text-sm truncate">CleanSpot</span>
             </div>
-            <span className="text-gray-300 hidden lg:block">|</span>
-            <span className="text-sm text-gray-500 hidden lg:block">Partner Portal</span>
+            <span className="text-gray-300 dark:text-gray-700 hidden lg:block">|</span>
+            <span className="text-sm text-gray-500 dark:text-gray-400 hidden lg:block">Partner Portal</span>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
             <div className="relative hidden lg:block">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-              <input placeholder="Search..." className="pl-8 pr-4 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 w-52" />
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+              <input placeholder="Search..." className="pl-8 pr-4 py-2 text-sm border border-gray-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder-gray-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 w-52 transition-colors" />
             </div>
+            <ThemeToggle isDark={isDark} onToggle={toggleBusinessTheme} />
             <NotificationsDropdown notifications={notifications}
               onMarkAllRead={() => setNotifications(ns => ns.map(n => ({ ...n, read: true })))}
               onItemClick={(id) => setNotifications(ns => ns.map(n => n.id === id ? { ...n, read: true } : n))} />
-            <div className="w-8 h-8 bg-[#2563EB]/10 rounded-full flex items-center justify-center text-sm font-bold text-[#2563EB] shrink-0">
+            <div className="w-8 h-8 bg-[#2563EB]/10 dark:bg-[#2563EB]/20 rounded-full flex items-center justify-center text-sm font-bold text-[#2563EB] dark:text-blue-300 shrink-0">
               {user?.name.charAt(0)}
             </div>
-            <button onClick={() => setLogoutOpen(true)} className="hidden md:flex p-2 rounded-xl hover:bg-red-50 text-red-500" title="Cerrar sesión">
+            <button onClick={() => setLogoutOpen(true)} className="hidden md:flex p-2 rounded-xl hover:bg-red-50 dark:hover:bg-red-500/10 text-red-500 dark:text-red-400" title="Cerrar sesión">
               <LogOut size={17} />
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 overflow-y-auto">
+        <main className="flex-1 p-3 sm:p-6 overflow-y-auto bg-gray-50 dark:bg-[#0B1220] transition-colors">
           <motion.div initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} key={location.pathname}>
             {children}
           </motion.div>
         </main>
 
-        <footer className="bg-white border-t border-gray-100 px-3 sm:px-6 py-3 text-xs text-gray-400 flex flex-col sm:flex-row items-center justify-between gap-2 text-center">
+        <footer className="bg-white dark:bg-[#0F172A] border-t border-gray-100 dark:border-white/10 px-3 sm:px-6 py-3 text-xs text-gray-400 dark:text-gray-500 flex flex-col sm:flex-row items-center justify-between gap-2 text-center transition-colors">
           <span>© 2026 CleanSpot Lima. All rights reserved.</span>
           <div className="flex gap-4">
-            <a href="#" className="hover:text-gray-600">Privacy</a>
-            <a href="#" className="hover:text-gray-600">Terms</a>
-            <a href="#" className="hover:text-gray-600">Help</a>
+            <a href="#" className="hover:text-gray-600 dark:hover:text-gray-300">Privacy</a>
+            <a href="#" className="hover:text-gray-600 dark:hover:text-gray-300">Terms</a>
+            <a href="#" className="hover:text-gray-600 dark:hover:text-gray-300">Help</a>
           </div>
         </footer>
       </div>
@@ -226,23 +229,25 @@ const ADMIN_NAV = [
   { path: '/admin/users', icon: Users, label: 'Usuarios' },
   { path: '/admin/plans', icon: CreditCard, label: 'Planes' },
   { path: '/admin/reports', icon: FileText, label: 'Reportes' },
+  { path: '/admin/coupons', icon: Tag, label: 'Cupones' },
   { path: '/admin/support', icon: HeadphonesIcon, label: 'Soporte' },
 ];
 
 export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout, getCurrentUser } = useStore();
+  const { logout, getCurrentUser, adminTheme, toggleAdminTheme } = useStore();
   const user = getCurrentUser();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [notifications, setNotifications] = useState(() => getMockNotifications('admin'));
+  const isDark = adminTheme === 'dark';
 
   const handleLogout = () => { logout(); navigate('/login'); };
 
   const Sidebar = (
-    <div className="w-52 bg-gray-900 text-white flex flex-col h-full">
-      <div className="px-5 py-4 border-b border-gray-800 flex items-center justify-between">
+    <div className="w-52 bg-gray-900 dark:bg-[#05070C] text-white flex flex-col h-full transition-colors">
+      <div className="px-5 py-4 border-b border-gray-800 dark:border-white/5 flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
             <Logo size="md" />
@@ -250,7 +255,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
           <span className="text-xs text-gray-500 mt-0.5 block">Admin Panel</span>
         </div>
-        <button className="md:hidden p-1 rounded-lg hover:bg-gray-800" onClick={() => setMobileOpen(false)}>
+        <button className="md:hidden p-1 rounded-lg hover:bg-gray-800 dark:hover:bg-white/10" onClick={() => setMobileOpen(false)}>
           <X size={18} />
         </button>
       </div>
@@ -260,13 +265,13 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           return (
             <button key={path} onClick={() => { navigate(path); setMobileOpen(false); }}
               className={cn('flex items-center gap-3 w-full px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
-                active ? 'bg-[#2563EB] text-white' : 'text-gray-400 hover:bg-gray-800 hover:text-white')}>
+                active ? 'bg-[#2563EB] text-white' : 'text-gray-400 hover:bg-gray-800 dark:hover:bg-white/5 hover:text-white')}>
               <Icon size={16} /> {label}
             </button>
           );
         })}
       </nav>
-      <div className="p-3 border-t border-gray-800 space-y-2">
+      <div className="p-3 border-t border-gray-800 dark:border-white/5 space-y-2">
         <div className="flex items-center gap-2 px-2">
           <div className="w-8 h-8 bg-[#2563EB]/20 rounded-full flex items-center justify-center text-sm font-bold text-blue-300 shrink-0">
             {user?.name.charAt(0)}
@@ -277,7 +282,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
           </div>
         </div>
         <button onClick={() => setLogoutOpen(true)}
-          className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm text-red-400 hover:bg-gray-800">
+          className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm text-red-400 hover:bg-gray-800 dark:hover:bg-white/5">
           <LogOut size={16} /> Cerrar sesión
         </button>
       </div>
@@ -285,7 +290,7 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   return (
-    <div className="min-h-screen flex bg-gray-50">
+    <div className={cn('min-h-screen flex bg-gray-50 dark:bg-[#0B1220] transition-colors', isDark && 'dark')}>
       {/* Desktop sidebar */}
       <div className="hidden md:flex md:sticky md:top-0 md:h-screen">{Sidebar}</div>
 
@@ -299,36 +304,40 @@ export const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children 
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile top bar */}
-        <header className="md:hidden bg-white border-b border-gray-100 px-3 py-3 flex items-center justify-between sticky top-0 z-20">
-          <button className="p-1.5 rounded-lg hover:bg-gray-100" onClick={() => setMobileOpen(true)}>
+        <header className="md:hidden bg-white dark:bg-[#0F172A] border-b border-gray-100 dark:border-white/10 px-3 py-3 flex items-center justify-between sticky top-0 z-20 transition-colors">
+          <button className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-white/10 text-gray-700 dark:text-gray-300" onClick={() => setMobileOpen(true)}>
             <Menu size={20} />
           </button>
           <div className="flex items-center gap-2">
             <Logo size="sm" />
-            <span className="font-extrabold text-gray-800 text-sm">CleanSpot Admin</span>
+            <span className="font-extrabold text-gray-800 dark:text-white text-sm">CleanSpot Admin</span>
           </div>
-          <NotificationsDropdown notifications={notifications}
-            onMarkAllRead={() => setNotifications(ns => ns.map(n => ({ ...n, read: true })))}
-            onItemClick={(id) => setNotifications(ns => ns.map(n => n.id === id ? { ...n, read: true } : n))} />
-        </header>
-
-        {/* Desktop top bar */}
-        <header className="hidden md:flex bg-white border-b border-gray-100 px-6 py-3 items-center justify-between sticky top-0 z-20">
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input placeholder="Buscar negocios, usuarios..." className="pl-8 pr-4 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 w-64" />
-          </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <ThemeToggle isDark={isDark} onToggle={toggleAdminTheme} />
             <NotificationsDropdown notifications={notifications}
               onMarkAllRead={() => setNotifications(ns => ns.map(n => ({ ...n, read: true })))}
               onItemClick={(id) => setNotifications(ns => ns.map(n => n.id === id ? { ...n, read: true } : n))} />
-            <button onClick={() => setLogoutOpen(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50">
+          </div>
+        </header>
+
+        {/* Desktop top bar */}
+        <header className="hidden md:flex bg-white dark:bg-[#0F172A] border-b border-gray-100 dark:border-white/10 px-6 py-3 items-center justify-between sticky top-0 z-20 transition-colors">
+          <div className="relative">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+            <input placeholder="Buscar negocios, usuarios..." className="pl-8 pr-4 py-2 text-sm border border-gray-200 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder-gray-500 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30 w-64 transition-colors" />
+          </div>
+          <div className="flex items-center gap-3">
+            <ThemeToggle isDark={isDark} onToggle={toggleAdminTheme} />
+            <NotificationsDropdown notifications={notifications}
+              onMarkAllRead={() => setNotifications(ns => ns.map(n => ({ ...n, read: true })))}
+              onItemClick={(id) => setNotifications(ns => ns.map(n => n.id === id ? { ...n, read: true } : n))} />
+            <button onClick={() => setLogoutOpen(true)} className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-500/10">
               <LogOut size={15} /> Cerrar sesión
             </button>
           </div>
         </header>
 
-        <main className="flex-1 p-3 sm:p-6 overflow-y-auto">
+        <main className="flex-1 p-3 sm:p-6 overflow-y-auto bg-gray-50 dark:bg-[#0B1220] transition-colors">
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} key={location.pathname}>
             {children}
           </motion.div>

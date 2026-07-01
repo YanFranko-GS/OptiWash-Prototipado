@@ -402,10 +402,10 @@ const HomePage: React.FC = () => {
           </MapContainer>
         )}
 
-        {/* Selected business card */}
+        {/* Selected business card — bottom-24 clears the 56px fixed nav with comfortable buffer */}
         {selectedBiz && !loading && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-            className="absolute bottom-4 left-4 right-4 z-10">
+            className="absolute bottom-24 left-4 right-4 z-10">
             <BusinessBottomCard
               business={selectedBiz}
               distance={calcDistance(userLat, userLng, selectedBiz.lat, selectedBiz.lng)}
@@ -413,7 +413,7 @@ const HomePage: React.FC = () => {
           </motion.div>
         )}
         {loading && (
-          <div className="absolute bottom-4 left-4 right-4 z-10 bg-white rounded-2xl p-4 shadow-lg">
+          <div className="absolute bottom-24 left-4 right-4 z-10 bg-white rounded-2xl p-4 shadow-lg">
             <div className="flex gap-3 items-center">
               <BusinessCardSkeleton />
             </div>

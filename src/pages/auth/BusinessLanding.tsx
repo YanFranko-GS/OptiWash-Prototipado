@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Search, Bell, Camera, Clock, Check, Building2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { Button, Input, Textarea, Select, Logo } from '../../components/ui';
 import { handleImgError, formatPeruPhone } from '../../utils';
@@ -66,7 +66,7 @@ const BusinessLandingPage: React.FC = () => {
   const onSubmit = handleSubmit(async (data) => {
     await new Promise(r => setTimeout(r, 700));
     const { users } = useStore.getState();
-    if (users.find(u => u.email === data.ownerEmail)) { toast.error('Este email ya está registrado'); return; }
+    if (users.find(u => u.email === data.ownerEmail)) { ow.error('Este email ya está registrado'); return; }
 
     const businessId = `b${Date.now()}`;
     const owner = registerUser({
@@ -87,7 +87,7 @@ const BusinessLandingPage: React.FC = () => {
 
     addBusiness(newBusiness);
     login(data.ownerEmail, data.ownerPassword);
-    toast.success('¡Negocio registrado! Pendiente de revisión por el administrador.');
+    ow.success('¡Negocio registrado! Pendiente de revisión por el administrador.');
     navigate('/business/dashboard');
   });
 
@@ -212,7 +212,7 @@ const BusinessLandingPage: React.FC = () => {
                   { label: 'Interior', sub: 'GALERÍA 1' },
                   { label: 'Resultado', sub: 'GALERÍA 2' },
                 ].map(item => (
-                  <button key={item.label} type="button" onClick={() => toast.info('Subida simulada')}
+                  <button key={item.label} type="button" onClick={() => ow.info('Subida simulada')}
                     className="flex flex-col items-center justify-center gap-1.5 h-24 border-2 border-dashed border-gray-200 rounded-xl text-gray-400 hover:border-[#2563EB] hover:text-[#2563EB] transition-colors">
                     <Camera size={18} />
                     <span className="text-xs font-semibold">{item.label}</span>

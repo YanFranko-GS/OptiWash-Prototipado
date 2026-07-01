@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Download, Search, MessageSquare, Flag, ChevronDown } from 'lucide-react';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { Button, Modal, Textarea, RatingStars, Badge, Card } from '../../components/ui';
 import { downloadCSV, cn, formatRelativeTime } from '../../utils';
@@ -46,15 +46,15 @@ const BusinessReviewsPage: React.FC = () => {
   const paginated = [...filtered].slice((page - 1) * itemsPerPage, page * itemsPerPage);
 
   const handleRespond = () => {
-    if (!respondId || !response.trim()) { toast.error('Escribe una respuesta'); return; }
+    if (!respondId || !response.trim()) { ow.error('Escribe una respuesta'); return; }
     updateReview(respondId, { response: response.trim(), respondedAt: new Date().toISOString() });
-    toast.success('Respuesta enviada');
+    ow.success('Respuesta enviada');
     setRespondId(null); setResponse('');
   };
 
   const handleReport = (id: string) => {
     updateReview(id, { reported: true });
-    toast.success('Reseña reportada al administrador');
+    ow.success('Reseña reportada al administrador');
   };
 
   const handleExport = () => {
@@ -62,15 +62,15 @@ const BusinessReviewsPage: React.FC = () => {
       cliente: r.customerId, rating: r.rating, servicio: r.serviceName,
       sentimiento: r.sentiment, comentario: r.comment, fecha: r.createdAt,
     })), 'reviews');
-    toast.success('Reporte exportado');
+    ow.success('Reporte exportado');
   };
 
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-gray-900">Gestion de Comentarios</h1>
-          <p className="text-sm text-gray-500 mt-1">Monitorea la reputacion de tu negocio y responde a tus clientes.</p>
+          <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white">Gestion de Comentarios</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Monitorea la reputacion de tu negocio y responde a tus clientes.</p>
         </div>
         <Button variant="outline" onClick={handleExport} className="rounded-xl gap-1.5">
           <Download size={14} /> Exportar Reporte <ChevronDown size={13} />
@@ -80,8 +80,8 @@ const BusinessReviewsPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Summary */}
         <Card className="p-5">
-          <h3 className="font-bold text-gray-900">Resumen de Satisfaccion</h3>
-          <p className="text-xs text-gray-400 mb-4">Analisis cuantitativo de los ultimos 30 dias</p>
+          <h3 className="font-bold text-gray-900 dark:text-white">Resumen de Satisfaccion</h3>
+          <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">Analisis cuantitativo de los ultimos 30 dias</p>
           <div className="flex items-center gap-6">
             <div className="text-center">
               <p className="text-3xl font-extrabold text-blue-600">{(avgRating || 4.2).toFixed(1)}</p>
@@ -89,21 +89,21 @@ const BusinessReviewsPage: React.FC = () => {
               <p className="text-xs text-green-500 font-semibold mt-1">+0.3 vs el mes pasado</p>
             </div>
             <div className="grid grid-cols-2 gap-3 flex-1">
-              <div className="bg-gray-50 rounded-xl p-2.5 text-center">
-                <p className="text-xs text-gray-400">Total Reseñas</p>
-                <p className="text-xl font-extrabold text-gray-900">{reviews.length || 124}</p>
+              <div className="bg-gray-50 dark:bg-white/5 rounded-xl p-2.5 text-center">
+                <p className="text-xs text-gray-400 dark:text-gray-500">Total Reseñas</p>
+                <p className="text-xl font-extrabold text-gray-900 dark:text-white">{reviews.length || 124}</p>
               </div>
-              <div className="bg-gray-50 rounded-xl p-2.5 text-center">
-                <p className="text-xs text-gray-400">Respuestas</p>
-                <p className="text-xl font-extrabold text-gray-900">{responseRate || 92}%</p>
+              <div className="bg-gray-50 dark:bg-white/5 rounded-xl p-2.5 text-center">
+                <p className="text-xs text-gray-400 dark:text-gray-500">Respuestas</p>
+                <p className="text-xl font-extrabold text-gray-900 dark:text-white">{responseRate || 92}%</p>
               </div>
-              <div className="bg-gray-50 rounded-xl p-2.5 text-center">
-                <p className="text-xs text-gray-400">Verificados</p>
-                <p className="text-xl font-extrabold text-gray-900">{verifiedCount || 85}</p>
+              <div className="bg-gray-50 dark:bg-white/5 rounded-xl p-2.5 text-center">
+                <p className="text-xs text-gray-400 dark:text-gray-500">Verificados</p>
+                <p className="text-xl font-extrabold text-gray-900 dark:text-white">{verifiedCount || 85}</p>
               </div>
-              <div className="bg-gray-50 rounded-xl p-2.5 text-center">
-                <p className="text-xs text-gray-400">Reportados</p>
-                <p className="text-xl font-extrabold text-gray-900">{reportedCount}</p>
+              <div className="bg-gray-50 dark:bg-white/5 rounded-xl p-2.5 text-center">
+                <p className="text-xs text-gray-400 dark:text-gray-500">Reportados</p>
+                <p className="text-xl font-extrabold text-gray-900 dark:text-white">{reportedCount}</p>
               </div>
             </div>
           </div>
@@ -111,8 +111,8 @@ const BusinessReviewsPage: React.FC = () => {
 
         {/* Sentiment */}
         <Card className="p-5">
-          <h3 className="font-bold text-gray-900">Analisis de Sentimiento</h3>
-          <p className="text-xs text-gray-400 mb-4">IA basada en comentarios</p>
+          <h3 className="font-bold text-gray-900 dark:text-white">Analisis de Sentimiento</h3>
+          <p className="text-xs text-gray-400 dark:text-gray-500 mb-4">IA basada en comentarios</p>
           <div className="flex items-center gap-6">
             <div className="relative w-28 h-28">
               <svg viewBox="0 0 36 36" className="w-28 h-28 -rotate-90">
@@ -143,22 +143,22 @@ const BusinessReviewsPage: React.FC = () => {
             <button key={f} onClick={() => setFilter(f)}
               className={cn('px-4 py-2 rounded-full text-sm font-semibold border-2 transition-all',
                 filter === f ? 'bg-blue-600 border-blue-600 text-white' :
-                f === 'Criticos' ? 'border-red-200 text-red-500' : 'border-gray-200 text-gray-600')}>
+                f === 'Criticos' ? 'border-red-200 text-red-500' : 'border-gray-200 dark:border-white/15 text-gray-600 dark:text-gray-400')}>
               {f === 'Criticos' ? 'Criticos (<3)' : f === 'Todos' ? f : `${f} ★`}
             </button>
           ))}
         </div>
         <div className="relative flex-1 min-w-[200px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por usuario o texto..."
-            className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/30" />
+            className="w-full pl-9 pr-3 py-2.5 text-sm border border-gray-200 dark:border-white/15 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600/30" />
         </div>
       </div>
 
       {/* Reviews list */}
       <div className="space-y-3">
         {filtered.length === 0 ? (
-          <p className="text-sm text-gray-400 text-center py-8">No hay reseñas que coincidan con el filtro.</p>
+          <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">No hay reseñas que coincidan con el filtro.</p>
         ) : (
           paginated.map(review => {
             const { users } = useStore.getState();
@@ -167,34 +167,34 @@ const BusinessReviewsPage: React.FC = () => {
               <Card key={review.id} className="p-4">
                 <div className="flex items-start justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 bg-gray-100 rounded-full flex items-center justify-center text-sm font-bold text-gray-600">
+                    <div className="w-9 h-9 bg-gray-100 dark:bg-white/10 rounded-full flex items-center justify-center text-sm font-bold text-gray-600 dark:text-gray-400">
                       {reviewer?.name.charAt(0) || 'U'}
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5">
-                        <p className="font-bold text-gray-900 text-sm">{reviewer?.name || 'Cliente'}</p>
+                        <p className="font-bold text-gray-900 dark:text-white text-sm">{reviewer?.name || 'Cliente'}</p>
                         {review.isVerified && <Badge color="blue">Verificado</Badge>}
                       </div>
-                      <div className="flex items-center gap-1.5 text-xs text-gray-400">
+                      <div className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-gray-500">
                         <RatingStars rating={review.rating} size={11} /> · {review.serviceName} ·
                         <Badge color={SENTIMENT_COLOR[review.sentiment] || 'gray'}>{review.sentiment}</Badge>
                       </div>
                     </div>
                   </div>
-                  <span className="text-xs text-gray-400">{formatRelativeTime(review.createdAt)}</span>
+                  <span className="text-xs text-gray-400 dark:text-gray-500">{formatRelativeTime(review.createdAt)}</span>
                 </div>
-                <p className="text-sm text-gray-600 mt-2.5">{review.comment}</p>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-2.5">{review.comment}</p>
                 {review.response ? (
-                  <div className="mt-2.5 ml-2 pl-3 border-l-2 border-blue-200 bg-gray-50 rounded-lg p-2.5">
-                    <p className="text-xs font-bold text-gray-700">Tu Respuesta <span className="text-gray-400 font-normal">{review.respondedAt ? formatRelativeTime(review.respondedAt) : ''}</span></p>
-                    <p className="text-xs text-gray-500 italic mt-0.5">{review.response}</p>
+                  <div className="mt-2.5 ml-2 pl-3 border-l-2 border-blue-200 bg-gray-50 dark:bg-white/5 rounded-lg p-2.5">
+                    <p className="text-xs font-bold text-gray-700 dark:text-gray-300">Tu Respuesta <span className="text-gray-400 dark:text-gray-500 font-normal">{review.respondedAt ? formatRelativeTime(review.respondedAt) : ''}</span></p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 italic mt-0.5">{review.response}</p>
                   </div>
                 ) : (
                   <div className="flex items-center gap-3 mt-2.5">
                     <button onClick={() => { setRespondId(review.id); setResponse(''); }}
                       className="text-sm text-blue-600 font-semibold flex items-center gap-1.5"><MessageSquare size={14} /> Responder</button>
                     {!review.reported ? (
-                      <button onClick={() => handleReport(review.id)} className="text-sm text-gray-400 font-semibold flex items-center gap-1.5"><Flag size={14} /> Reportar</button>
+                      <button onClick={() => handleReport(review.id)} className="text-sm text-gray-400 dark:text-gray-500 font-semibold flex items-center gap-1.5"><Flag size={14} /> Reportar</button>
                     ) : (
                       <Badge color="red">Reportada</Badge>
                     )}
@@ -206,11 +206,11 @@ const BusinessReviewsPage: React.FC = () => {
         )}
       </div>
 
-      <div className="flex items-center justify-between text-sm text-gray-400">
+      <div className="flex items-center justify-between text-sm text-gray-400 dark:text-gray-500">
         <span>Mostrando {paginated.length} de {filtered.length} reseñas totales</span>
         <div className="flex gap-2">
-          <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50">Anterior</button>
-          <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="px-3 py-1.5 border border-gray-200 rounded-lg text-gray-600 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50">Siguiente</button>
+          <button disabled={page === 1} onClick={() => setPage(p => p - 1)} className="px-3 py-1.5 border border-gray-200 dark:border-white/15 rounded-lg text-gray-600 dark:text-gray-400 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50 hover:dark:bg-white/5">Anterior</button>
+          <button disabled={page >= totalPages} onClick={() => setPage(p => p + 1)} className="px-3 py-1.5 border border-gray-200 dark:border-white/15 rounded-lg text-gray-600 dark:text-gray-400 disabled:text-gray-300 disabled:cursor-not-allowed hover:bg-gray-50 hover:dark:bg-white/5">Siguiente</button>
         </div>
       </div>
 

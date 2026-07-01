@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Check, X, Crown, Percent, Calendar, Zap, Shield, Award, ChevronRight, Star, Users, Droplets, ArrowRight, Lock } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { Button, Modal, Input, NotificationsDropdown, Badge } from '../../components/ui';
 import { cn, getMockNotifications } from '../../utils';
@@ -76,15 +76,15 @@ const PlansPage: React.FC = () => {
   if (!user) return null;
 
   const handleSubscribe = () => {
-    if (card.replace(/\s/g, '').length < 16) { toast.error('Número de tarjeta inválido'); return; }
+    if (card.replace(/\s/g, '').length < 16) { ow.error('Número de tarjeta inválido'); return; }
     upgradeMembership(user.id, targetPlan);
-    toast.success(`¡Bienvenido al Plan ${PLAN_DATA[targetPlan].label}! 🎉`);
+    ow.success(`¡Bienvenido al Plan ${PLAN_DATA[targetPlan].label}! 🎉`);
     setPayOpen(false);
     navigate('/profile');
   };
 
   const openPayment = (plan: 'pro' | 'max') => {
-    if (user.membership === plan) { toast.info('Ya tienes este plan activo'); return; }
+    if (user.membership === plan) { ow.info('Ya tienes este plan activo'); return; }
     setTargetPlan(plan);
     setPayOpen(true);
   };

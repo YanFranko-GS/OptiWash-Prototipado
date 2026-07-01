@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "ci": "npm run typecheck && npm run lint -- --max-warnings 50 && npm run build"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",

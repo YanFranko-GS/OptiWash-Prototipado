@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Clock, CheckCircle, CreditCard, CheckCircle2, Car, Info, MapPin, Shield, Star, Loader2, Plus } from 'lucide-react';
-import { toast } from 'sonner';
+import { ChevronLeft, ChevronRight, Clock, CheckCircle, CreditCard, CheckCircle2, Car, Info, MapPin, Shield, Star, Loader2, Plus, Tag } from 'lucide-react';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { formatCurrency, generateTimeSlots, cn, handleImgError, formatDateLabel } from '../../utils';
 import { Button, Stepper } from '../../components/ui';
@@ -18,7 +18,7 @@ const ReservationFlowPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { getBusiness, getCurrentUser, addReservation, reservations, getCommissionRate, addPaymentMethod } = useStore();
+  const { getBusiness, getCurrentUser, addReservation, reservations, getCommissionRate, addPaymentMethod, validateCoupon, markCouponUsed } = useStore();
   const business = getBusiness(id!);
   const user = getCurrentUser();
 
@@ -37,6 +37,12 @@ const ReservationFlowPage: React.FC = () => {
   const [saveNewCard, setSaveNewCard] = useState(true);
   const [isProcessingCard, setIsProcessingCard] = useState(false);
 
+  // Coupon state
+  const [couponCode, setCouponCode] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ id: string; code: string; discount: number } | null>(null);
+  const [couponError, setCouponError] = useState('');
+  const [couponLoading, setCouponLoading] = useState(false);
+
   // Wallet (Yape/Plin) & cash confirmation modals
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [cashModalOpen, setCashModalOpen] = useState(false);
@@ -47,7 +53,9 @@ const ReservationFlowPage: React.FC = () => {
   const selectedService = activeServices.find(s => s.id === selectedServiceId);
 
   const membershipDiscount = user.membership === 'pro' ? 0.10 : user.membership === 'max' ? 0.20 : 0;
-  const total = selectedService ? selectedService.price * (1 - membershipDiscount) : 0;
+  const baseTotal = selectedService ? selectedService.price * (1 - membershipDiscount) : 0;
+  const couponDiscountAmount = appliedCoupon?.discount ?? 0;
+  const total = Math.max(0, Math.round((baseTotal - couponDiscountAmount) * 100) / 100);
   const commissionRate = getCommissionRate(business.membership);
 
   const slots = useMemo(() => {
@@ -75,16 +83,47 @@ const ReservationFlowPage: React.FC = () => {
 
   const cardReady = paymentMethod !== 'card' ? true : (selectedSavedCardId ? true : cardData.valid);
 
+  // Auto-fill coupon from "Usar ahora" on PromosPage
+  React.useEffect(() => {
+    const pending = sessionStorage.getItem('pendingCoupon');
+    if (pending && step === 2) {
+      setCouponCode(pending);
+      sessionStorage.removeItem('pendingCoupon');
+      ow.info(`Código "${pending}" listo — pulsa Aplicar para usarlo`);
+    }
+  }, [step]);
+
+  const handleApplyCoupon = () => {
+    if (!couponCode.trim()) return;
+    if (appliedCoupon) { setAppliedCoupon(null); setCouponCode(''); setCouponError(''); return; }
+    setCouponLoading(true);
+    setCouponError('');
+    const svcCategory = selectedService?.category;
+    setTimeout(() => {
+      const result = validateCoupon(couponCode.trim(), user.id, baseTotal, svcCategory, business.id);
+      if (result.valid && result.coupon) {
+        setAppliedCoupon({ id: result.coupon.id, code: result.coupon.code, discount: result.discount });
+        ow.success(`¡Cupón "${result.coupon.code}" aplicado! Ahorras ${formatCurrency(result.discount)}`, { variant: 'coupon' });
+      } else {
+        setCouponError(result.error ?? 'Cupón inválido');
+        ow.error(result.error ?? 'Cupón inválido');
+      }
+      setCouponLoading(false);
+    }, 500);
+  };
+
   const finalizeReservation = (extra: { paymentReference?: string; cardBrand?: Reservation['cardBrand'] }) => {
     if (!selectedService) return;
+    if (appliedCoupon) markCouponUsed(appliedCoupon.id, user.id);
     const newRes: Reservation = {
       id: `r${Date.now()}`, customerId: user.id, businessId: business.id, serviceId: selectedService.id,
       date, time, status: 'confirmed', totalAmount: total, commission: total * commissionRate,
       paymentMethod, createdAt: new Date().toISOString().split('T')[0],
+      couponCode: appliedCoupon?.code, couponDiscount: appliedCoupon?.discount,
       ...extra,
     };
     addReservation(newRes);
-    toast.success('¡Reserva confirmada!');
+    ow.success('¡Reserva confirmada!', { variant: 'reservation', description: `${formatDateLabel(date)} · ${time}` });
     navigate('/my-reservations');
   };
 
@@ -122,7 +161,7 @@ const ReservationFlowPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white pb-6">
+    <div className="min-h-screen bg-white pb-10">
       <div className="px-4 pt-4 pb-3 border-b border-gray-100 flex items-center gap-3">
         <button onClick={() => step > 0 ? setStep(s => s - 1) : navigate(-1)} className="p-1.5 -ml-1.5 rounded-lg hover:bg-gray-100">
           <ChevronLeft size={20} className="text-gray-600" />
@@ -263,7 +302,7 @@ const ReservationFlowPage: React.FC = () => {
               return (
                 <div>
                   <label className="block text-sm font-bold text-gray-700 mb-2">Fecha</label>
-                  <div className="flex gap-2 overflow-x-auto pb-2 -mx-1 px-1">
+                  <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-none snap-x snap-mandatory">
                     {days.map(d => {
                       const ds = d.toISOString().split('T')[0];
                       const dayName = businessDayNames[d.getDay()];
@@ -272,7 +311,7 @@ const ReservationFlowPage: React.FC = () => {
                       const isSelected = date === ds;
                       return (
                         <button key={ds} disabled={closed} onClick={() => { setDate(ds); setTime(''); }}
-                          className={cn('shrink-0 flex flex-col items-center px-3 py-2.5 rounded-2xl border-2 transition-all min-w-[54px]',
+                        className={cn('shrink-0 snap-start flex flex-col items-center px-2.5 py-2 rounded-2xl border-2 transition-all min-w-[48px]',
                             isSelected ? 'border-[#2563EB] bg-[#2563EB] text-white' :
                             closed ? 'border-gray-100 bg-gray-50 opacity-50 cursor-not-allowed text-gray-400' :
                             'border-gray-200 text-gray-700 hover:border-[#2563EB]/50')}>
@@ -443,6 +482,46 @@ const ReservationFlowPage: React.FC = () => {
               </div>
             )}
 
+            {/* ── CUPÓN ──────────────────────────────────────────────────── */}
+            <div className="mt-5">
+              <p className="text-sm font-bold text-gray-800 mb-2 flex items-center gap-1.5">
+                <Tag size={14} className="text-[#2563EB]" /> ¿Tienes un cupón de descuento?
+              </p>
+              {appliedCoupon ? (
+                <div className="flex items-center gap-3 p-3 bg-green-50 border-2 border-green-300 rounded-2xl">
+                  <CheckCircle size={18} className="text-green-600 shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-extrabold text-green-800 font-mono tracking-wider">{appliedCoupon.code}</p>
+                    <p className="text-xs text-green-600">Ahorro: <strong>{formatCurrency(appliedCoupon.discount)}</strong></p>
+                  </div>
+                  <button onClick={() => { setAppliedCoupon(null); setCouponCode(''); setCouponError(''); }}
+                    className="text-xs font-bold text-red-500 px-2 py-1 rounded-lg hover:bg-red-50 shrink-0">
+                    Quitar
+                  </button>
+                </div>
+              ) : (
+                <div className="flex gap-2">
+                  <input
+                    value={couponCode}
+                    onChange={e => { setCouponCode(e.target.value.toUpperCase()); setCouponError(''); }}
+                    onKeyDown={e => e.key === 'Enter' && handleApplyCoupon()}
+                    placeholder="Ej. CLEAN20"
+                    className={cn(
+                      'flex-1 border-2 rounded-xl px-3 py-2.5 text-sm font-mono font-semibold tracking-wider transition-colors focus:outline-none',
+                      couponError ? 'border-red-300 bg-red-50 text-red-700 placeholder-red-300' : 'border-gray-200 focus:border-[#2563EB]'
+                    )}
+                  />
+                  <Button variant="outline" onClick={handleApplyCoupon} loading={couponLoading}
+                    disabled={!couponCode.trim() || couponLoading} className="rounded-xl px-4 shrink-0">
+                    Aplicar
+                  </Button>
+                </div>
+              )}
+              {couponError && !appliedCoupon && (
+                <p className="text-xs text-red-500 font-semibold mt-1.5 ml-1">{couponError}</p>
+              )}
+            </div>
+
             <div className="mt-6">
               <Button variant="primary" size="full" disabled={!cardReady} onClick={() => setStep(3)} className="rounded-full">
                 Continuar <ChevronRight size={16} />
@@ -521,6 +600,12 @@ const ReservationFlowPage: React.FC = () => {
                   <div className="flex justify-between text-sm text-green-600">
                     <span>Descuento {user.membership.toUpperCase()} ({Math.round(membershipDiscount*100)}%)</span>
                     <span className="font-bold">-{formatCurrency(selectedService.price * membershipDiscount)}</span>
+                  </div>
+                )}
+                {appliedCoupon && (
+                  <div className="flex justify-between text-sm text-green-700">
+                    <span className="flex items-center gap-1.5"><Tag size={11} /> Cupón <span className="font-mono font-bold">{appliedCoupon.code}</span></span>
+                    <span className="font-bold">-{formatCurrency(appliedCoupon.discount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-base font-extrabold text-gray-900 pt-1 border-t border-gray-200">

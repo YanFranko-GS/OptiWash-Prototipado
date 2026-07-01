@@ -8,7 +8,7 @@ import {
   CheckCircle, ChevronDown, ChevronUp, X, ExternalLink, Zap
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { formatCurrency, cn, handleImgError, formatDateLabel } from '../../utils';
 import { Badge, Modal, ConfirmModal, Input, Button, Card, RatingStars } from '../../components/ui';
@@ -107,7 +107,7 @@ const ProfilePage: React.FC = () => {
   // ── Handlers ──────────────────────────────────────────────────────────────
 
   const handleSave = () => {
-    if (!name.trim()) { toast.error('El nombre no puede estar vacío'); return; }
+    if (!name.trim()) { ow.error('El nombre no puede estar vacío'); return; }
     runSave(
       () => { updateUser(user.id, { name: name.trim(), phone: phone.trim() }); setSection('main'); },
       { loadingMsg: 'Guardando perfil…', successMsg: 'Perfil actualizado', minMs: 700 }
@@ -116,28 +116,28 @@ const ProfilePage: React.FC = () => {
 
   const handleAddVehicle = () => {
     const plate = newVehicle.plate.trim().toUpperCase();
-    if (!plate || !newVehicle.brand || !newVehicle.model) { toast.error('Completa todos los campos del vehículo'); return; }
+    if (!plate || !newVehicle.brand || !newVehicle.model) { ow.error('Completa todos los campos del vehículo'); return; }
     if (!/^[A-Z0-9]{3}-\d{3}$/.test(plate) && !/^[A-Z0-9]{6}$/.test(plate)) {
-      toast.error('Formato de placa inválido (ej: ABC-123)'); return;
+      ow.error('Formato de placa inválido (ej: ABC-123)'); return;
     }
     addVehicle(user.id, { ...newVehicle, plate });
-    toast.success('Vehículo registrado');
+    ow.success('Vehículo registrado', { variant: 'vehicle', description: 'Se mostrará en tu próxima reserva' });
     setNewVehicle({ plate: '', brand: '', model: '' });
   };
 
   const handleAddCard = () => {
-    if (!newCard.valid || !newCard.brand) { toast.error('Completa correctamente los datos de la tarjeta'); return; }
+    if (!newCard.valid || !newCard.brand) { ow.error('Completa correctamente los datos de la tarjeta'); return; }
     addPaymentMethod(user.id, { brand: newCard.brand, last4: newCard.last4, expiry: newCard.expiry, holderName: newCard.name });
-    toast.success('Tarjeta guardada');
+    ow.success('Tarjeta guardada', { variant: 'payment', description: 'Disponible para tus próximas reservas' });
     setNewCard({ number: '', name: '', expiry: '', cvv: '', brand: null, last4: '', valid: false });
     setCardFormKey(k => k + 1);
   };
 
   const handleChangePassword = () => {
-    if (!currentPass) { toast.error('Ingresa tu contraseña actual'); return; }
-    if (currentPass !== user.password) { toast.error('Contraseña actual incorrecta'); return; }
-    if (newPass.length < 6) { toast.error('La nueva contraseña debe tener al menos 6 caracteres'); return; }
-    if (newPass !== confirmPass) { toast.error('Las contraseñas no coinciden'); return; }
+    if (!currentPass) { ow.error('Ingresa tu contraseña actual'); return; }
+    if (currentPass !== user.password) { ow.error('Contraseña actual incorrecta'); return; }
+    if (newPass.length < 6) { ow.error('La nueva contraseña debe tener al menos 6 caracteres'); return; }
+    if (newPass !== confirmPass) { ow.error('Las contraseñas no coinciden'); return; }
     runPassSave(
       () => { updateUser(user.id, { password: newPass }); setCurrentPass(''); setNewPass(''); setConfirmPass(''); },
       { loadingMsg: 'Actualizando contraseña…', successMsg: '¡Contraseña actualizada correctamente!', minMs: 900 }
@@ -146,8 +146,8 @@ const ProfilePage: React.FC = () => {
 
   const handleCopyReferral = () => {
     navigator.clipboard?.writeText(user.referralCode)
-      .then(() => toast.success(`Código ${user.referralCode} copiado`))
-      .catch(() => toast.info(`Tu código: ${user.referralCode}`));
+      .then(() => ow.success(`Código ${user.referralCode} copiado`))
+      .catch(() => ow.info(`Tu código: ${user.referralCode}`));
   };
 
   const saveNotifications = () => {
@@ -229,7 +229,7 @@ const ProfilePage: React.FC = () => {
                 <span className="bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded font-bold tracking-wider">{v.plate}</span>
               </p>
             </div>
-            <button onClick={() => { removeVehicle(user.id, v.id); toast.success('Vehículo eliminado'); }}
+            <button onClick={() => { removeVehicle(user.id, v.id); ow.success('Vehículo eliminado', { variant: 'vehicle' }); }}
               className="p-2 text-gray-400 hover:text-red-500 rounded-xl hover:bg-red-50 transition-colors">
               <Trash2 size={15} />
             </button>
@@ -288,7 +288,7 @@ const ProfilePage: React.FC = () => {
               </div>
               <p className="text-xs text-gray-400 truncate">{pm.holderName ? `${pm.holderName} · ` : ''}Vence {pm.expiry}</p>
             </div>
-            <button onClick={() => { removePaymentMethod(user.id, pm.id); toast.success('Tarjeta eliminada'); }}
+            <button onClick={() => { removePaymentMethod(user.id, pm.id); ow.success('Tarjeta eliminada'); }}
               className="p-2 text-gray-400 hover:text-red-500 rounded-xl hover:bg-red-50 transition-colors">
               <Trash2 size={15} />
             </button>
@@ -608,11 +608,11 @@ const ProfilePage: React.FC = () => {
           <p className="text-sm text-gray-500">Nuestro equipo de soporte está disponible de lunes a sábado de 9 a.m. a 7 p.m.</p>
           <div className="flex gap-2">
             <Button variant="outline" className="flex-1 rounded-xl gap-1.5 text-sm"
-              onClick={() => toast.info('Abriendo WhatsApp de soporte…')}>
+              onClick={() => ow.info('Abriendo WhatsApp de soporte…')}>
               <Phone size={14} /> WhatsApp
             </Button>
             <Button variant="outline" className="flex-1 rounded-xl gap-1.5 text-sm"
-              onClick={() => toast.info('Abriendo correo de soporte…')}>
+              onClick={() => ow.info('Abriendo correo de soporte…')}>
               <Mail size={14} /> Email
             </Button>
           </div>
@@ -653,18 +653,18 @@ const ProfilePage: React.FC = () => {
 
       <div className="px-4 -mt-12 space-y-3 relative z-10">
         {/* Puntos + stats strip */}
-        <Card className="p-4 grid grid-cols-3 divide-x divide-gray-100">
-          <div className="text-center px-2">
-            <p className="text-xl font-extrabold text-[#2563EB]">{completed.length}</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">Servicios</p>
+        <Card className="p-3 grid grid-cols-3 divide-x divide-gray-100">
+          <div className="text-center px-1.5">
+            <p className="text-lg font-extrabold text-[#2563EB] tabular-nums">{completed.length}</p>
+            <p className="text-[10px] text-gray-400 mt-0.5 whitespace-nowrap">Servicios</p>
           </div>
-          <div className="text-center px-2">
-            <p className="text-xl font-extrabold text-amber-500">{loyaltyPts}</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">Puntos</p>
+          <div className="text-center px-1.5">
+            <p className="text-lg font-extrabold text-amber-500 tabular-nums">{loyaltyPts}</p>
+            <p className="text-[10px] text-gray-400 mt-0.5 whitespace-nowrap">Puntos</p>
           </div>
-          <div className="text-center px-2">
-            <p className="text-[15px] font-extrabold text-green-600">{formatCurrency(totalSpent)}</p>
-            <p className="text-[10px] text-gray-400 mt-0.5">Gastado</p>
+          <div className="text-center px-1.5 min-w-0">
+            <p className="text-[13px] font-extrabold text-green-600 tabular-nums truncate">{formatCurrency(totalSpent)}</p>
+            <p className="text-[10px] text-gray-400 mt-0.5 whitespace-nowrap">Gastado</p>
           </div>
         </Card>
 

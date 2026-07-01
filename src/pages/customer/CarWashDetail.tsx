@@ -7,7 +7,7 @@ import {
   CreditCard, CalendarCheck, ChevronRight,
   Info, Crown, Zap, Car
 } from 'lucide-react';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { isBusinessOpen, getCloseTime, formatCurrency, cn, handleImgError, formatRelativeTime } from '../../utils';
 import { usePageLoad } from '../../hooks/usePageLoad';
@@ -50,7 +50,7 @@ const CarWashDetailPage: React.FC = () => {
   const handleShare = () => {
     const url = `${window.location.origin}/carwash/${business.id}`;
     if (navigator.share) navigator.share({ title: business.name, url }).catch(() => {});
-    else { navigator.clipboard?.writeText(url); toast.success('Enlace copiado'); }
+    else { navigator.clipboard?.writeText(url); ow.success('Enlace copiado'); }
   };
 
   const TABS: { key: typeof activeTab; label: string; icon: React.ElementType }[] = [
@@ -74,7 +74,7 @@ const CarWashDetailPage: React.FC = () => {
             <button onClick={handleShare} className="w-9 h-9 bg-white/90 backdrop-blur rounded-full flex items-center justify-center shadow">
               <Share2 size={15} className="text-gray-700" />
             </button>
-            <button onClick={() => { setLiked(l => !l); toast.success(liked ? 'Eliminado de favoritos' : 'Guardado en favoritos'); }}
+            <button onClick={() => { setLiked(l => !l); ow.success(liked ? 'Eliminado de favoritos' : 'Guardado en favoritos'); }}
               className="w-9 h-9 bg-white/90 backdrop-blur rounded-full flex items-center justify-center shadow">
               <Heart size={15} className={liked ? 'text-red-500 fill-red-500' : 'text-gray-700'} />
             </button>

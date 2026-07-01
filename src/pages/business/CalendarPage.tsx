@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Plus, X, Lock, Trash2, User, Clock, CreditCard } from 'lucide-react';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { Button, Modal, Badge, Input, Textarea } from '../../components/ui';
 import { cn, formatDateLabel, formatCurrency } from '../../utils';
@@ -14,7 +14,7 @@ const STATUS_CFG: Record<string, { label: string; color: string }> = {
   checkin:   { label: 'En progreso', color: 'bg-purple-500 text-white' },
   completed: { label: 'Completado',  color: 'bg-green-500 text-white' },
   pending:   { label: 'Pendiente',   color: 'bg-yellow-400 text-white' },
-  cancelled: { label: 'Cancelado',   color: 'bg-gray-300 text-gray-600' },
+  cancelled: { label: 'Cancelado',   color: 'bg-gray-300 text-gray-600 dark:text-gray-400' },
 };
 
 function getWeekDates(baseDate: Date): Date[] {
@@ -117,15 +117,15 @@ const CalendarPage: React.FC = () => {
   };
 
   const handleAddBlock = () => {
-    if (!blockDate || !blockTime) { toast.error('Selecciona fecha y hora'); return; }
+    if (!blockDate || !blockTime) { ow.error('Selecciona fecha y hora'); return; }
     addBlockedSlot(business.id, { date: blockDate, time: blockTime, reason: blockReason || 'Horario bloqueado' });
-    toast.success('Horario bloqueado');
+    ow.success('Horario bloqueado');
     setBlockModalOpen(false);
   };
 
   const handleRemoveBlock = (id: string) => {
     removeBlockedSlot(business.id, id);
-    toast.success('Bloqueo eliminado');
+    ow.success('Bloqueo eliminado');
     setSelectedBlock(null);
   };
 
@@ -137,14 +137,14 @@ const CalendarPage: React.FC = () => {
     <div className="space-y-5">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-gray-900">Calendario de Citas</h1>
-          <p className="text-sm text-gray-500 mt-1">Gestiona tus reservas y disponibilidad para esta semana.</p>
+          <h1 className="text-2xl font-extrabold text-gray-900 dark:text-white">Calendario de Citas</h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Gestiona tus reservas y disponibilidad para esta semana.</p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="bg-gray-100 rounded-xl p-1 flex gap-1">
+          <div className="bg-gray-100 dark:bg-white/10 rounded-xl p-1 flex gap-1">
             {(['Día', 'Semana', 'Mes'] as const).map(v => (
               <button key={v} onClick={() => setViewMode(v)}
-                className={cn('px-3 py-1.5 rounded-lg text-xs font-bold', viewMode === v ? 'bg-white shadow-sm text-blue-600' : 'text-gray-500 hover:bg-white/50')}>
+                className={cn('px-3 py-1.5 rounded-lg text-xs font-bold', viewMode === v ? 'bg-white dark:bg-[#0F172A] shadow-sm dark:shadow-none text-blue-600' : 'text-gray-500 dark:text-gray-400 hover:bg-white/50')}>
                 {v}
               </button>
             ))}
@@ -156,19 +156,19 @@ const CalendarPage: React.FC = () => {
       </div>
 
       <div className="flex items-center justify-between flex-wrap gap-3">
-        <h2 className="font-bold text-gray-900">{rangeLabel}</h2>
+        <h2 className="font-bold text-gray-900 dark:text-white">{rangeLabel}</h2>
         <div className="flex items-center gap-2 flex-wrap">
-          <button onClick={handlePrev} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50">
+          <button onClick={handlePrev} className="w-8 h-8 rounded-lg border border-gray-200 dark:border-white/15 flex items-center justify-center hover:bg-gray-50 hover:dark:bg-white/5">
             <ChevronLeft size={15} />
           </button>
-          <button onClick={() => setBaseDate(new Date())} className="px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-bold text-gray-600 hover:bg-gray-50">
+          <button onClick={() => setBaseDate(new Date())} className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-white/15 text-xs font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-50 hover:dark:bg-white/5">
             Hoy
           </button>
-          <button onClick={handleNext} className="w-8 h-8 rounded-lg border border-gray-200 flex items-center justify-center hover:bg-gray-50">
+          <button onClick={handleNext} className="w-8 h-8 rounded-lg border border-gray-200 dark:border-white/15 flex items-center justify-center hover:bg-gray-50 hover:dark:bg-white/5">
             <ChevronRight size={15} />
           </button>
           {/* Leyenda */}
-          <div className="flex items-center gap-3 ml-3 text-xs text-gray-500 flex-wrap">
+          <div className="flex items-center gap-3 ml-3 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
             {[
               { color: 'bg-blue-600',   label: 'Confirmado'  },
               { color: 'bg-purple-500', label: 'En progreso' },
@@ -191,11 +191,11 @@ const CalendarPage: React.FC = () => {
             const isToday = d.toDateString() === new Date().toDateString();
             
             return (
-              <div key={i} className={cn("bg-white border rounded-2xl p-4 shadow-sm", isToday ? "border-blue-300 ring-1 ring-blue-300" : "border-gray-100")}>
+              <div key={i} className={cn("bg-white dark:bg-[#0F172A] border rounded-2xl p-4 shadow-sm dark:shadow-none", isToday ? "border-blue-300 ring-1 ring-blue-300" : "border-gray-100 dark:border-white/10")}>
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <span className={cn("text-xl font-black", isToday ? "text-blue-600" : "text-gray-900")}>{d.getDate()}</span>
-                    <span className="text-xs font-bold text-gray-400 uppercase">{DAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]}</span>
+                    <span className={cn("text-xl font-black", isToday ? "text-blue-600" : "text-gray-900 dark:text-white")}>{d.getDate()}</span>
+                    <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase">{DAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]}</span>
                   </div>
                   {count > 0 && <Badge color={isToday ? "blue" : "gray"}>{count} Citas</Badge>}
                 </div>
@@ -208,7 +208,7 @@ const CalendarPage: React.FC = () => {
                        const cfg = STATUS_CFG[res.status] ?? STATUS_CFG.pending;
                        return (
                          <button key={res.id} onClick={() => setSelected(res)}
-                           className={cn('w-full text-left p-2 rounded-xl text-xs font-semibold flex flex-col gap-0.5 shadow-sm', cfg.color)}>
+                           className={cn('w-full text-left p-2 rounded-xl text-xs font-semibold flex flex-col gap-0.5 shadow-sm dark:shadow-none', cfg.color)}>
                            <div className="flex justify-between items-center">
                              <span className="truncate">{customer?.name ?? 'Cliente'}</span>
                              <span className="opacity-80 font-bold">{res.time}</span>
@@ -223,20 +223,20 @@ const CalendarPage: React.FC = () => {
           })}
         </div>
       ) : (
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-x-auto">
-          <div className={cn("grid min-w-[800px]", viewMode === 'Día' ? "grid-cols-2" : "grid-cols-8")}>
+        <div className="bg-white dark:bg-[#0F172A] rounded-2xl shadow-sm dark:shadow-none border border-gray-100 dark:border-white/10 overflow-x-auto">
+          <div className={cn("grid min-w-[600px]", viewMode === 'Día' ? "grid-cols-2" : "grid-cols-8")}>
             {/* Column headers */}
-            <div className="border-b border-r border-gray-100 p-2 bg-gray-50/50" />
+            <div className="border-b border-r border-gray-100 dark:border-white/10 p-2 bg-gray-50/50" />
             {currentDates.map((d, i) => {
               const isToday = d.toDateString() === new Date().toDateString();
               const count   = activeReservationsForDate(d).length;
               return (
-                <div key={i} className={cn('border-b border-r border-gray-100 p-3 text-center', isToday ? 'bg-blue-50/50' : 'bg-gray-50/50')}>
-                  <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">{DAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]}</p>
-                  <p className={cn('text-xl font-black mt-0.5', isToday ? 'text-[#2563EB]' : 'text-gray-900')}>{d.getDate()}</p>
+                <div key={i} className={cn('border-b border-r border-gray-100 dark:border-white/10 p-3 text-center', isToday ? 'bg-blue-50/50' : 'bg-gray-50/50')}>
+                  <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-widest">{DAYS[d.getDay() === 0 ? 6 : d.getDay() - 1]}</p>
+                  <p className={cn('text-xl font-black mt-0.5', isToday ? 'text-[#2563EB]' : 'text-gray-900 dark:text-white')}>{d.getDate()}</p>
                   {count > 0 && (
-                    <span className={cn('inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full mt-1.5 shadow-sm',
-                      isToday ? 'bg-[#2563EB] text-white' : 'bg-white border border-gray-200 text-gray-700')}>
+                    <span className={cn('inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full mt-1.5 shadow-sm dark:shadow-none',
+                      isToday ? 'bg-[#2563EB] text-white' : 'bg-white dark:bg-[#0F172A] border border-gray-200 dark:border-white/15 text-gray-700 dark:text-gray-300')}>
                       {count} cita{count !== 1 ? 's' : ''}
                     </span>
                   )}
@@ -247,21 +247,21 @@ const CalendarPage: React.FC = () => {
             {/* Time rows */}
             {HOURS.map(hour => (
               <React.Fragment key={hour}>
-                <div className="border-b border-r border-gray-100 p-2 text-xs text-gray-400 font-bold text-right pr-3 flex items-start justify-end pt-3">
+                <div className="border-b border-r border-gray-100 dark:border-white/10 p-2 text-xs text-gray-400 dark:text-gray-500 font-bold text-right pr-3 flex items-start justify-end pt-3">
                   {String(hour).padStart(2,'0')}:00
                 </div>
                 {currentDates.map((d, i) => {
                   const slotRes    = getSlotRes(d, hour);
                   const slotBlocks = getSlotBlocks(d, hour);
                   return (
-                    <div key={i} className="border-b border-r border-gray-100 p-1.5 min-h-[80px] relative group hover:bg-gray-50/30 transition-colors">
+                    <div key={i} className="border-b border-r border-gray-100 dark:border-white/10 p-1.5 min-h-[80px] relative group hover:bg-gray-50/30 transition-colors">
                       {slotRes.map(res => {
                         const customer = allUsers.find(u => u.id === res.customerId);
                         const svc      = business.services.find(s => s.id === res.serviceId);
                         const cfg      = STATUS_CFG[res.status] ?? STATUS_CFG.pending;
                         return (
                           <button key={res.id} onClick={() => setSelected(res)}
-                            className={cn('w-full text-left p-2 rounded-xl text-xs font-semibold mb-1.5 shadow-sm transition-transform hover:scale-[1.02]', cfg.color)}>
+                            className={cn('w-full text-left p-2 rounded-xl text-xs font-semibold mb-1.5 shadow-sm dark:shadow-none transition-transform hover:scale-[1.02]', cfg.color)}>
                             <p className="font-extrabold truncate">{customer?.name ?? 'Cliente'}</p>
                             <p className="opacity-90 truncate text-[10px]">{svc?.name}</p>
                             <p className="opacity-80 font-bold mt-1">{res.time}</p>
@@ -270,7 +270,7 @@ const CalendarPage: React.FC = () => {
                       })}
                       {slotBlocks.map(block => (
                         <button key={block.id} onClick={() => setSelectedBlock(block)}
-                          className="w-full text-left p-2 rounded-xl text-[10px] font-bold mb-1.5 bg-gray-200 text-gray-700 flex items-center gap-1.5 shadow-sm hover:bg-gray-300 transition-colors">
+                          className="w-full text-left p-2 rounded-xl text-[10px] font-bold mb-1.5 bg-gray-200 text-gray-700 dark:text-gray-300 flex items-center gap-1.5 shadow-sm dark:shadow-none hover:bg-gray-300 transition-colors">
                           <Lock size={12} className="shrink-0"/> <span className="truncate">{block.reason || 'Bloqueado'}</span>
                         </button>
                       ))}
@@ -294,20 +294,20 @@ const CalendarPage: React.FC = () => {
         {selected && (
           <div className="p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-extrabold text-gray-900">Detalle de la Cita</h3>
-              <button onClick={() => setSelected(null)} className="p-1 rounded-lg hover:bg-gray-100">
+              <h3 className="font-extrabold text-gray-900 dark:text-white">Detalle de la Cita</h3>
+              <button onClick={() => setSelected(null)} className="p-1 rounded-lg hover:bg-gray-100 hover:dark:bg-white/10">
                 <X size={16} />
               </button>
             </div>
 
             {/* Customer chip */}
-            <div className="flex items-center gap-3 bg-gray-50 rounded-xl p-3 mb-4">
+            <div className="flex items-center gap-3 bg-gray-50 dark:bg-white/5 rounded-xl p-3 mb-4">
               <div className="w-9 h-9 bg-blue-100 rounded-full flex items-center justify-center font-extrabold text-blue-700 shrink-0">
                 {selCustomer?.name?.charAt(0) ?? 'C'}
               </div>
               <div>
-                <p className="font-bold text-gray-900 text-sm">{selCustomer?.name ?? 'Cliente'}</p>
-                <p className="text-xs text-gray-500">{selCustomer?.email}</p>
+                <p className="font-bold text-gray-900 dark:text-white text-sm">{selCustomer?.name ?? 'Cliente'}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{selCustomer?.email}</p>
               </div>
               <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 capitalize">
                 {selCustomer?.membership ?? 'free'}
@@ -316,31 +316,31 @@ const CalendarPage: React.FC = () => {
 
             <div className="space-y-2.5 text-sm">
               <div className="flex justify-between items-center">
-                <span className="text-gray-500 flex items-center gap-1.5"><User size={13} /> Servicio</span>
+                <span className="text-gray-500 dark:text-gray-400 flex items-center gap-1.5"><User size={13} /> Servicio</span>
                 <span className="font-semibold">{selService?.name ?? '—'}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-gray-500 flex items-center gap-1.5"><Clock size={13} /> Hora</span>
+                <span className="text-gray-500 dark:text-gray-400 flex items-center gap-1.5"><Clock size={13} /> Hora</span>
                 <span>{selected.time} · {selService?.duration ?? '—'} min</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-gray-500">Fecha</span>
+                <span className="text-gray-500 dark:text-gray-400">Fecha</span>
                 <span>{formatDateLabel(selected.date)}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-gray-500 flex items-center gap-1.5"><CreditCard size={13} /> Monto</span>
+                <span className="text-gray-500 dark:text-gray-400 flex items-center gap-1.5"><CreditCard size={13} /> Monto</span>
                 <span className="font-extrabold text-[#2563EB]">{formatCurrency(selected.totalAmount)}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-gray-500">Estado</span>
+                <span className="text-gray-500 dark:text-gray-400">Estado</span>
                 <Badge color={selected.status === 'confirmed' ? 'blue' : selected.status === 'completed' ? 'green' : selected.status === 'checkin' ? 'purple' : selected.status === 'cancelled' ? 'red' : 'gray'}>
                   {STATUS_CFG[selected.status]?.label ?? selected.status}
                 </Badge>
               </div>
               {selected.paymentMethod && (
                 <div className="flex justify-between items-center">
-                  <span className="text-gray-500">Pago</span>
-                  <span className="capitalize font-semibold text-gray-700">
+                  <span className="text-gray-500 dark:text-gray-400">Pago</span>
+                  <span className="capitalize font-semibold text-gray-700 dark:text-gray-300">
                     {selected.paymentMethod === 'cash' ? 'Efectivo' : selected.paymentMethod === 'card' ? `Tarjeta •••• ${selected.paymentReference ?? ''}` : selected.paymentMethod === 'yape' ? `Yape · Op. ${selected.paymentReference ?? ''}` : `Plin · Op. ${selected.paymentReference ?? ''}`}
                   </span>
                 </div>
@@ -355,9 +355,9 @@ const CalendarPage: React.FC = () => {
         {selectedBlock && (
           <div className="p-6 space-y-3">
             <div className="space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-gray-500">Fecha</span><span className="font-bold">{formatDateLabel(selectedBlock.date)}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Hora</span><span className="font-bold">{selectedBlock.time}</span></div>
-              <div className="flex justify-between"><span className="text-gray-500">Motivo</span><span>{selectedBlock.reason}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Fecha</span><span className="font-bold">{formatDateLabel(selectedBlock.date)}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Hora</span><span className="font-bold">{selectedBlock.time}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500 dark:text-gray-400">Motivo</span><span>{selectedBlock.reason}</span></div>
             </div>
             <Button variant="danger" size="full" onClick={() => handleRemoveBlock(selectedBlock.id)} className="rounded-xl gap-1.5">
               <Trash2 size={14} /> Eliminar bloqueo
@@ -371,9 +371,9 @@ const CalendarPage: React.FC = () => {
         <div className="p-6 space-y-4">
           <Input label="Fecha" type="date" value={blockDate} onChange={e => setBlockDate(e.target.value)} />
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Hora de inicio</label>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">Hora de inicio</label>
             <select value={blockTime} onChange={e => setBlockTime(e.target.value)}
-              className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30">
+              className="w-full bg-white dark:bg-[#0F172A] border border-gray-200 dark:border-white/15 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600/30">
               {HOURS.map(h => (
                 <option key={h} value={`${String(h).padStart(2,'0')}:00`}>
                   {String(h).padStart(2,'0')}:00

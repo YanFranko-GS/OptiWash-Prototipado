@@ -155,6 +155,9 @@ export interface Reservation {
   cancelReason?: string;
   cancelledBy?: 'customer' | 'business';
   penaltyApplied?: boolean;
+  /** Cupón aplicado en esta reserva */
+  couponCode?: string;
+  couponDiscount?: number;
 }
 
 export interface Review {
@@ -186,4 +189,28 @@ export interface FlashOffer {
   expiresAt: string;
   isBestSeller: boolean;
   photo: string;
+}
+
+/** Cupón de descuento real — persistido en el store, con todas las reglas de negocio. */
+export interface Coupon {
+  id: string;
+  code: string;
+  title: string;                        // "20%" | "S/15" | "1er"
+  subtitle: string;                     // "DESCUENTO" | "GRATIS" | "LAVADO"
+  description: string;                  // texto largo para el usuario
+  discountType: 'percent' | 'fixed';    // porcentaje o monto fijo
+  discountValue: number;                // 20 (para 20%) o 15 (para S/15)
+  minAmount: number;                    // monto mínimo de compra (0 = sin mínimo)
+  maxDiscountAmount?: number;           // tope de descuento en soles (solo para percent)
+  expiresAt: string;                    // ISO date string
+  applicableCategories: string[];       // vacío = aplica a todo
+  applicableBusinessId?: string;        // si es exclusivo de un negocio
+  usedBy: string[];                     // IDs de usuarios que ya lo usaron
+  maxUses?: number;                     // max total de usos (undefined = ilimitado)
+  maxUsesPerUser: number;               // max usos por usuario (1 = uso único)
+  createdBy: 'system' | 'admin';
+  isActive: boolean;
+  /** Campos visuales para la tarjeta del cupón */
+  gradient: string;
+  badge?: string;
 }

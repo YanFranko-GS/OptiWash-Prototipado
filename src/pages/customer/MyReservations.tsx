@@ -7,7 +7,7 @@ import {
   QrCode, Phone, Scan
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { toast } from 'sonner';
+import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { formatCurrency, cn, handleImgError, formatDateLabel, formatLongDate } from '../../utils';
 import { Button, PillTabs, Modal, EmptyState, RatingStars, Badge } from '../../components/ui';
@@ -50,13 +50,13 @@ const MyReservationsPage: React.FC = () => {
 
   const handleCheckinConfirm = (id: string) => {
     updateReservation(id, { status: 'checkin' });
-    toast.success('¡Check-in realizado! El negocio te está esperando.');
+    ow.success('¡Check-in realizado!', { variant: 'checkin', description: 'El negocio ya sabe que llegaste' });
     setCheckinId(null);
   };
 
   const handleComplete = (id: string) => {
     updateReservation(id, { status: 'completed' });
-    toast.success('Servicio marcado como completado.');
+    ow.success('Servicio completado', { description: '¡Gracias por usar OptiWash! Deja tu reseña' });
   };
 
   const cancelRes = cancelId ? allReservations.find(r => r.id === cancelId) : null;
@@ -64,7 +64,7 @@ const MyReservationsPage: React.FC = () => {
 
   const handleCancel = () => {
     if (!cancelId) return;
-    if (!canCancel()) { toast.error('Tu plan Free no permite cancelaciones'); setCancelId(null); return; }
+    if (!canCancel()) { ow.error('Tu plan Free no permite cancelaciones'); setCancelId(null); return; }
     const res = allReservations.find(r => r.id === cancelId);
     let penaltyApplied = false;
     if (res) {
@@ -74,7 +74,7 @@ const MyReservationsPage: React.FC = () => {
       if (user?.membership === 'max' && diffMin < 15)  penaltyApplied = true;
     }
     updateReservation(cancelId, { status: 'cancelled', cancelledBy: 'customer', penaltyApplied });
-    toast.success(penaltyApplied ? 'Reserva cancelada (penalización 50%)' : 'Reserva cancelada');
+    ow.success(penaltyApplied ? 'Reserva cancelada (penalización 50%)' : 'Reserva cancelada');
     setCancelId(null);
   };
 
@@ -93,7 +93,7 @@ const MyReservationsPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-100">
+      <div className="bg-white border-b border-gray-100 sticky top-0 z-10">
         <div className="px-4 pt-5 pb-3 flex items-center justify-between">
           <h1 className="text-2xl font-extrabold text-gray-900">Mis Reservas</h1>
           <button onClick={() => navigate('/home')} className="w-9 h-9 bg-gray-100 rounded-xl flex items-center justify-center">
@@ -102,18 +102,18 @@ const MyReservationsPage: React.FC = () => {
         </div>
 
         {/* Stats bar */}
-        <div className="px-4 pb-4 grid grid-cols-3 gap-3">
-          <div className="bg-[#EFF6FF] rounded-2xl p-3 text-center">
-            <p className="text-xl font-extrabold text-[#2563EB]">{upcoming.length}</p>
+        <div className="px-4 pb-4 grid grid-cols-3 gap-2">
+          <div className="bg-[#EFF6FF] rounded-2xl p-2.5 text-center">
+            <p className="text-xl font-extrabold text-[#2563EB] tabular-nums">{upcoming.length}</p>
             <p className="text-[10px] text-gray-500 font-semibold mt-0.5">Próximas</p>
           </div>
-          <div className="bg-green-50 rounded-2xl p-3 text-center">
-            <p className="text-xl font-extrabold text-green-600">{completedCount}</p>
-            <p className="text-[10px] text-gray-500 font-semibold mt-0.5">Completadas</p>
+          <div className="bg-green-50 rounded-2xl p-2.5 text-center">
+            <p className="text-xl font-extrabold text-green-600 tabular-nums">{completedCount}</p>
+            <p className="text-[10px] text-gray-500 font-semibold mt-0.5">Hechas</p>
           </div>
-          <div className="bg-purple-50 rounded-2xl p-3 text-center">
-            <p className="text-xl font-extrabold text-purple-600 text-[15px]">{formatCurrency(totalSpent)}</p>
-            <p className="text-[10px] text-gray-500 font-semibold mt-0.5">Total gastado</p>
+          <div className="bg-purple-50 rounded-2xl p-2.5 text-center min-w-0">
+            <p className="text-[13px] font-extrabold text-purple-600 tabular-nums truncate">{formatCurrency(totalSpent)}</p>
+            <p className="text-[10px] text-gray-500 font-semibold mt-0.5">Gastado</p>
           </div>
         </div>
 
@@ -439,6 +439,12 @@ const MyReservationsPage: React.FC = () => {
                   <span className="font-mono font-semibold text-gray-700">{receiptRes.paymentReference}</span>
                 </div>
               )}
+              {receiptRes.couponCode && (
+                <div className="flex justify-between text-green-700">
+                  <span className="flex items-center gap-1.5 text-xs font-bold">🏷 Cupón {receiptRes.couponCode}</span>
+                  <span className="text-xs font-extrabold">-{formatCurrency(receiptRes.couponDiscount ?? 0)}</span>
+                </div>
+              )}
             </div>
             <div className="flex justify-between font-extrabold text-base">
               <span className="text-gray-800">Total</span>
@@ -453,7 +459,7 @@ const MyReservationsPage: React.FC = () => {
             <button
               onClick={() => {
                 navigator.clipboard?.writeText(`Comprobante OptiWash #${receiptRes.id.toUpperCase()} · ${receiptBiz.name} · ${formatLongDate(receiptRes.date)} ${receiptRes.time} · ${formatCurrency(receiptRes.totalAmount)}`);
-                toast.success('Comprobante copiado al portapapeles');
+                ow.success('Comprobante copiado', { variant: 'copy' });
               }}
               className="w-full mt-4 py-2.5 border-2 border-gray-200 rounded-full text-sm font-bold text-gray-600 hover:bg-gray-50 flex items-center justify-center gap-2">
               <QrCode size={14} /> Compartir comprobante
