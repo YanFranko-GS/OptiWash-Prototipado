@@ -14,11 +14,13 @@ interface CardVisualProps {
   className?: string;
 }
 
-const BRAND_STYLES: Record<CardBrand, { bg: string; text: string }> = {
+const BRAND_STYLES: Record<Exclude<CardBrand, 'Otra'>, { bg: string; text: string }> = {
   Visa: { bg: 'from-[#1A3E8C] via-[#1E4FB8] to-[#3B6FE0]', text: 'text-white' },
   Mastercard: { bg: 'from-[#1F1B2E] via-[#2B2440] to-[#3D2F57]', text: 'text-white' },
   Amex: { bg: 'from-[#0E6E6E] via-[#128A8A] to-[#1AA8A8]', text: 'text-white' },
   Diners: { bg: 'from-[#3A3A3A] via-[#4A4A4A] to-[#5C5C5C]', text: 'text-white' },
+  Discover: { bg: 'from-[#8A5A00] via-[#B8730A] to-[#FF9E1B]', text: 'text-white' },
+  JCB: { bg: 'from-[#0A3D91] via-[#0D6E3E] to-[#B8202E]', text: 'text-white' },
 };
 
 const FALLBACK = { bg: 'from-[#4B5563] via-[#374151] to-[#1F2937]', text: 'text-white' };
@@ -41,11 +43,17 @@ const BrandMark: React.FC<{ brand: CardBrand | null }> = ({ brand }) => {
   if (brand === 'Diners') {
     return <span className="text-sm font-extrabold tracking-wide">Diners Club</span>;
   }
+  if (brand === 'Discover') {
+    return <span className="text-base font-black italic tracking-tight">DISCOVER</span>;
+  }
+  if (brand === 'JCB') {
+    return <span className="text-sm font-extrabold tracking-wide bg-white/15 px-2 py-1 rounded">JCB</span>;
+  }
   return <span className="text-xs font-bold tracking-wide opacity-60">TARJETA</span>;
 };
 
 export const CardVisual: React.FC<CardVisualProps> = ({ number, name, expiry, cvv, brand, flipped, className }) => {
-  const style = brand ? BRAND_STYLES[brand] : FALLBACK;
+  const style = brand && brand !== 'Otra' ? BRAND_STYLES[brand] : FALLBACK;
   const displayNumber = number || '•••• •••• •••• ••••';
   const displayName = name || 'NOMBRE DEL TITULAR';
   const displayExpiry = expiry || 'MM/AA';

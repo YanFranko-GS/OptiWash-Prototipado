@@ -1,125 +1,125 @@
-# # ── Deploy Preview — previsualización automática en cada PR ──────────────────
-# # Cada Pull Request genera una URL única en Vercel para revisar los cambios
-# # antes de mergear a main. La URL se publica como comentario en el PR.
-# #
-# # Secrets necesarios (Settings → Secrets → Actions):
-# #   VERCEL_TOKEN       → Token de tu cuenta en vercel.com/account/tokens
-# #   VERCEL_ORG_ID      → Valor de "orgId" en .vercel/project.json
-# #   VERCEL_PROJECT_ID  → Valor de "projectId" en .vercel/project.json
-# #
-# # Para obtener VERCEL_ORG_ID y VERCEL_PROJECT_ID:
-# #   npm i -g vercel && vercel link  (en el directorio del proyecto)
+# ── Deploy Preview — previsualización automática en cada PR ──────────────────
+# Cada Pull Request genera una URL única en Vercel para revisar los cambios
+# antes de mergear a main. La URL se publica como comentario en el PR.
+#
+# Secrets necesarios (Settings → Secrets → Actions):
+#   VERCEL_TOKEN       → Token de tu cuenta en vercel.com/account/tokens
+#   VERCEL_ORG_ID      → Valor de "orgId" en .vercel/project.json
+#   VERCEL_PROJECT_ID  → Valor de "projectId" en .vercel/project.json
+#
+# Para obtener VERCEL_ORG_ID y VERCEL_PROJECT_ID:
+#   npm i -g vercel && vercel link  (en el directorio del proyecto)
 
-# name: Deploy Preview
+name: Deploy Preview
 
-# on:
-#   pull_request:
-#     branches: [main, develop]
-#     types: [opened, synchronize, reopened]
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, synchronize, reopened]
 
-# concurrency:
-#   group: deploy-preview-${{ github.ref }}
-#   cancel-in-progress: true
+concurrency:
+  group: deploy-preview-${{ github.ref }}
+  cancel-in-progress: true
 
-# jobs:
-#   deploy-preview:
-#     name: Vercel Preview Deployment
-#     runs-on: ubuntu-latest
-#     timeout-minutes: 15
+jobs:
+  deploy-preview:
+    name: Vercel Preview Deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
 
-#     # Solo si los checks de CI pasaron
-#     needs: []          # quitar "[]" y poner "quality" si prefieres esperar al CI
+    # Solo si los checks de CI pasaron
+    needs: []          # quitar "[]" y poner "quality" si prefieres esperar al CI
 
-#     environment:
-#       name: preview
-#       url: ${{ steps.deploy.outputs.preview-url }}
+    environment:
+      name: preview
+      url: ${{ steps.deploy.outputs.preview-url }}
 
-#     steps:
-#       - name: Checkout
-#         uses: actions/checkout@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-#       - name: Setup Node.js 20
-#         uses: actions/setup-node@v4
-#         with:
-#           node-version: '20'
-#           cache: 'npm'
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
 
-#       - name: Install dependencies
-#         run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-#       - name: Install Vercel CLI
-#         run: npm install --global vercel@latest
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
 
-#       # Descarga la configuración del proyecto desde Vercel
-#       - name: Pull Vercel environment
-#         run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
-#         env:
-#           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-#           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # Descarga la configuración del proyecto desde Vercel
+      - name: Pull Vercel environment
+        run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 
-#       # Build con el mismo entorno de Vercel (respeta variables de entorno del proyecto)
-#       - name: Build project
-#         run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
-#         env:
-#           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-#           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # Build con el mismo entorno de Vercel (respeta variables de entorno del proyecto)
+      - name: Build project
+        run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 
-#       # Deploy preview y captura la URL
-#       - name: Deploy to Vercel (preview)
-#         id: deploy
-#         run: |
-#           PREVIEW_URL=$(vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }})
-#           echo "preview-url=$PREVIEW_URL" >> $GITHUB_OUTPUT
-#           echo "### 🚀 Preview desplegado" >> $GITHUB_STEP_SUMMARY
-#           echo "" >> $GITHUB_STEP_SUMMARY
-#           echo "**URL:** $PREVIEW_URL" >> $GITHUB_STEP_SUMMARY
-#         env:
-#           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-#           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      # Deploy preview y captura la URL
+      - name: Deploy to Vercel (preview)
+        id: deploy
+        run: |
+          PREVIEW_URL=$(vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }})
+          echo "preview-url=$PREVIEW_URL" >> $GITHUB_OUTPUT
+          echo "### 🚀 Preview desplegado" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**URL:** $PREVIEW_URL" >> $GITHUB_STEP_SUMMARY
+        env:
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
 
-#       # Comenta la URL del preview directamente en el PR
-#       - name: Comment preview URL on PR
-#         uses: actions/github-script@v7
-#         with:
-#           script: |
-#             const previewUrl = '${{ steps.deploy.outputs.preview-url }}';
-#             const sha = context.payload.pull_request.head.sha.slice(0, 7);
-#             const body = [
-#               '## 🚀 Preview listo',
-#               '',
-#               `| Campo | Valor |`,
-#               `|-------|-------|`,
-#               `| 🔗 **URL** | ${previewUrl} |`,
-#               `| 🌿 **Branch** | \`${{ github.head_ref }}\` |`,
-#               `| 📦 **Commit** | \`${sha}\` |`,
-#               `| ⏰ **Hora** | ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima' })} PET |`,
-#               '',
-#               '> ℹ️ Este preview se actualiza con cada nuevo push a esta rama.',
-#             ].join('\n');
+      # Comenta la URL del preview directamente en el PR
+      - name: Comment preview URL on PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const previewUrl = '${{ steps.deploy.outputs.preview-url }}';
+            const sha = context.payload.pull_request.head.sha.slice(0, 7);
+            const body = [
+              '## 🚀 Preview listo',
+              '',
+              `| Campo | Valor |`,
+              `|-------|-------|`,
+              `| 🔗 **URL** | ${previewUrl} |`,
+              `| 🌿 **Branch** | \`${{ github.head_ref }}\` |`,
+              `| 📦 **Commit** | \`${sha}\` |`,
+              `| ⏰ **Hora** | ${new Date().toLocaleString('es-PE', { timeZone: 'America/Lima' })} PET |`,
+              '',
+              '> ℹ️ Este preview se actualiza con cada nuevo push a esta rama.',
+            ].join('\n');
 
-#             // Buscar si ya existe un comentario previo del bot para actualizarlo
-#             const { data: comments } = await github.rest.issues.listComments({
-#               owner: context.repo.owner,
-#               repo: context.repo.repo,
-#               issue_number: context.payload.pull_request.number,
-#             });
+            // Buscar si ya existe un comentario previo del bot para actualizarlo
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+            });
 
-#             const botComment = comments.find(c =>
-#               c.user?.type === 'Bot' && c.body?.includes('Preview listo')
-#             );
+            const botComment = comments.find(c =>
+              c.user?.type === 'Bot' && c.body?.includes('Preview listo')
+            );
 
-#             if (botComment) {
-#               await github.rest.issues.updateComment({
-#                 owner: context.repo.owner,
-#                 repo: context.repo.repo,
-#                 comment_id: botComment.id,
-#                 body,
-#               });
-#             } else {
-#               await github.rest.issues.createComment({
-#                 owner: context.repo.owner,
-#                 repo: context.repo.repo,
-#                 issue_number: context.payload.pull_request.number,
-#                 body,
-#               });
-#             }
+            if (botComment) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                body,
+              });
+            }

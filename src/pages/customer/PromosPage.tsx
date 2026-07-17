@@ -150,7 +150,10 @@ const PromosPage: React.FC = () => {
   const handleUseNow = (coupon: Coupon) => {
     // Navigate to home and pre-populate coupon code via sessionStorage
     sessionStorage.setItem('pendingCoupon', coupon.code);
-    ow.success(`Cupón "${coupon.code}" listo para usar — elige tu servicio y aplícalo en el paso de pago`);
+    ow.success(`Cupón "${coupon.code}" listo`, {
+      variant: 'coupon',
+      description: 'Elige tu servicio y aplícalo en el paso de pago',
+    });
     navigate('/home');
   };
 

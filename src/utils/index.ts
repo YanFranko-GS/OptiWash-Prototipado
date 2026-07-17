@@ -167,6 +167,11 @@ export function handleImgError(e: React.SyntheticEvent<HTMLImageElement>): void 
 }
 
 /** Detecta la marca de tarjeta a partir de los primeros dígitos (rangos BIN reales). */
+/**
+ * Detecta la marca de tarjeta a partir de los primeros dígitos (rangos BIN reales).
+ * Devuelve null solo si el campo está vacío o el prefijo no coincide con ninguna
+ * red conocida — el formulario decide cómo tratar ese caso (ver CardForm).
+ */
 export function detectCardBrand(rawNumber: string): CardBrand | null {
   const n = rawNumber.replace(/\D/g, '');
   if (!n) return null;
@@ -174,6 +179,8 @@ export function detectCardBrand(rawNumber: string): CardBrand | null {
   if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/.test(n)) return 'Mastercard';
   if (/^3[47]/.test(n)) return 'Amex';
   if (/^3(0[0-5]|[68])/.test(n)) return 'Diners';
+  if (/^(6011|65|64[4-9]|622(1(2[6-9]|[3-9]\d)|[2-8]\d{2}|9([0-1]\d|2[0-5])))/.test(n)) return 'Discover';
+  if (/^(2131|1800|35(2[89]|[3-8]\d))/.test(n)) return 'JCB';
   return null;
 }
 

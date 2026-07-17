@@ -89,7 +89,7 @@ const ReservationFlowPage: React.FC = () => {
     if (pending && step === 2) {
       setCouponCode(pending);
       sessionStorage.removeItem('pendingCoupon');
-      ow.info(`Código "${pending}" listo — pulsa Aplicar para usarlo`);
+      ow.info(`Código "${pending}" listo`, { variant: 'coupon', description: 'Pulsa "Aplicar" para usarlo en esta reserva' });
     }
   }, [step]);
 
@@ -103,7 +103,10 @@ const ReservationFlowPage: React.FC = () => {
       const result = validateCoupon(couponCode.trim(), user.id, baseTotal, svcCategory, business.id);
       if (result.valid && result.coupon) {
         setAppliedCoupon({ id: result.coupon.id, code: result.coupon.code, discount: result.discount });
-        ow.success(`¡Cupón "${result.coupon.code}" aplicado! Ahorras ${formatCurrency(result.discount)}`, { variant: 'coupon' });
+        ow.success(`¡Cupón "${result.coupon.code}" aplicado!`, {
+          variant: 'coupon',
+          description: `Ahorras ${formatCurrency(result.discount)} en esta reserva`,
+        });
       } else {
         setCouponError(result.error ?? 'Cupón inválido');
         ow.error(result.error ?? 'Cupón inválido');

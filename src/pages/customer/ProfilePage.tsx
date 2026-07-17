@@ -278,8 +278,16 @@ const ProfilePage: React.FC = () => {
             <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center text-[10px] font-extrabold text-white shrink-0',
               pm.brand === 'Visa' ? 'bg-[#1A3E8C]' :
               pm.brand === 'Mastercard' ? 'bg-[#1F1B2E]' :
-              pm.brand === 'Amex' ? 'bg-[#0E6E6E]' : 'bg-[#3A3A3A]')}>
-              {pm.brand === 'Visa' ? 'VISA' : pm.brand === 'Mastercard' ? 'MC' : pm.brand === 'Amex' ? 'AMEX' : 'DC'}
+              pm.brand === 'Amex' ? 'bg-[#0E6E6E]' :
+              pm.brand === 'Diners' ? 'bg-[#3A3A3A]' :
+              pm.brand === 'Discover' ? 'bg-[#B8730A]' :
+              pm.brand === 'JCB' ? 'bg-[#0D6E3E]' : 'bg-gray-400')}>
+              {pm.brand === 'Visa' ? 'VISA' :
+               pm.brand === 'Mastercard' ? 'MC' :
+               pm.brand === 'Amex' ? 'AMEX' :
+               pm.brand === 'Diners' ? 'DC' :
+               pm.brand === 'Discover' ? 'DISC' :
+               pm.brand === 'JCB' ? 'JCB' : 'TARJ'}
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">

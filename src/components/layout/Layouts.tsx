@@ -151,7 +151,7 @@ export const BusinessLayout: React.FC<{ children: React.ReactNode }> = ({ childr
   return (
     <div className={cn('min-h-screen flex bg-gray-50 dark:bg-[#0B1220] transition-colors', isDark && 'dark')}>
       {/* Desktop sidebar */}
-      <div className="hidden md:flex">{Sidebar}</div>
+      <div className="hidden md:flex md:sticky md:top-0 md:h-screen md:shrink-0">{Sidebar}</div>
 
       {/* Mobile overlay */}
       {mobileOpen && (

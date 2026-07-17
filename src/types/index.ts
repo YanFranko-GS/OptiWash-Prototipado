@@ -6,7 +6,7 @@ export type ServiceCategory = 'Lavado' | 'Detallado' | 'Especial' | 'Otros';
 
 /** Métodos de pago reales del mercado peruano: efectivo, tarjeta, y billeteras móviles Yape/Plin. */
 export type PaymentMethod = 'cash' | 'card' | 'yape' | 'plin';
-export type CardBrand = 'Visa' | 'Mastercard' | 'Amex' | 'Diners';
+export type CardBrand = 'Visa' | 'Mastercard' | 'Amex' | 'Diners' | 'Discover' | 'JCB' | 'Otra';
 
 export interface Vehicle {
   id: string;

@@ -28,13 +28,19 @@ export const CardForm: React.FC<CardFormProps> = ({ onChange, className }) => {
   const [flipped, setFlipped] = useState(false);
   const [touched, setTouched] = useState<{ number?: boolean; name?: boolean; expiry?: boolean; cvv?: boolean }>({});
 
-  const brand = detectCardBrand(number);
+  const formatBrand = detectCardBrand(number); // marca exacta — formato de agrupación (Amex 4-6-5), longitud y CVV esperados
   const digits = number.replace(/\D/g, '');
   const last4 = digits.slice(-4);
-  const minLen = brand === 'Amex' ? 15 : 16;
-  const cvvLen = cvvLength(brand);
+  const minLen = formatBrand === 'Amex' ? 15 : 16;
+  const cvvLen = cvvLength(formatBrand);
 
   const numberValid = digits.length === minLen && luhnCheck(digits);
+  // Si el número está completo y pasa Luhn pero no coincide con ningún BIN conocido,
+  // lo tratamos como "Otra" en vez de bloquear el guardado — el algoritmo de Luhn ya
+  // es la validación real de integridad; no reconocer la red no significa que la
+  // tarjeta sea inválida, solo que no está en nuestra lista de prefijos.
+  const brand: CardBrand | null = formatBrand ?? (numberValid ? 'Otra' : null);
+
   const nameValid = name.trim().length >= 3;
   const expiryValid = isExpiryValid(expiry);
   const cvvValid = cvv.length === cvvLen;
@@ -56,13 +62,16 @@ export const CardForm: React.FC<CardFormProps> = ({ onChange, className }) => {
           autoComplete="cc-number"
           placeholder="0000 0000 0000 0000"
           value={number}
-          maxLength={brand === 'Amex' ? 17 : 19}
+          maxLength={formatBrand === 'Amex' ? 17 : 19}
           onChange={e => setNumber(formatCardNumber(e.target.value))}
           onBlur={() => setTouched(t => ({ ...t, number: true }))}
           error={touched.number && number && !numberValid ? 'Número de tarjeta inválido' : undefined}
         />
-        {brand && !touched.number && (
-          <p className="text-xs text-gray-400 mt-1">Detectado: {brand}</p>
+        {formatBrand && !touched.number && (
+          <p className="text-xs text-gray-400 mt-1">Detectado: {formatBrand}</p>
+        )}
+        {!formatBrand && numberValid && !touched.number && (
+          <p className="text-xs text-gray-400 mt-1">Tarjeta válida (red no identificada, pero se guardará igual)</p>
         )}
       </div>
 

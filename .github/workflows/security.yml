@@ -1,43 +1,43 @@
-# # ── Security Audit — escaneo semanal de dependencias ────────────────────────
-# # Revisa vulnerabilidades en paquetes npm todos los lunes a las 8:00 AM Lima.
-# # También se puede lanzar manualmente desde la pestaña Actions en GitHub.
+# ── Security Audit — escaneo semanal de dependencias ────────────────────────
+# Revisa vulnerabilidades en paquetes npm todos los lunes a las 8:00 AM Lima.
+# También se puede lanzar manualmente desde la pestaña Actions en GitHub.
 
-# name: Security Audit
+name: Security Audit
 
-# on:
-#   schedule:
-#     # Lunes 08:00 Lima (UTC-5) = Lunes 13:00 UTC
-#     - cron: '0 13 * * 1'
-#   workflow_dispatch:
+on:
+  schedule:
+    # Lunes 08:00 Lima (UTC-5) = Lunes 13:00 UTC
+    - cron: '0 13 * * 1'
+  workflow_dispatch:
 
-# jobs:
-#   audit:
-#     name: npm audit
-#     runs-on: ubuntu-latest
-#     timeout-minutes: 10
+jobs:
+  audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
 
-#     steps:
-#       - name: Checkout
-#         uses: actions/checkout@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-#       - name: Setup Node.js 20
-#         uses: actions/setup-node@v4
-#         with:
-#           node-version: '20'
-#           cache: 'npm'
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
 
-#       - name: Install dependencies
-#         run: npm ci
+      - name: Install dependencies
+        run: npm ci
 
-#       # Falla si hay vulnerabilidades de nivel "high" o superior
-#       - name: Run security audit
-#         run: npm audit --audit-level=high
-#         continue-on-error: true   # No bloquea el workflow, solo reporta
+      # Falla si hay vulnerabilidades de nivel "high" o superior
+      - name: Run security audit
+        run: npm audit --audit-level=high
+        continue-on-error: true   # No bloquea el workflow, solo reporta
 
-#       - name: Audit report summary
-#         run: |
-#           echo "## 🔒 Reporte de seguridad" >> $GITHUB_STEP_SUMMARY
-#           echo "" >> $GITHUB_STEP_SUMMARY
-#           echo '```' >> $GITHUB_STEP_SUMMARY
-#           npm audit --audit-level=none 2>&1 | tail -20 >> $GITHUB_STEP_SUMMARY || true
-#           echo '```' >> $GITHUB_STEP_SUMMARY
+      - name: Audit report summary
+        run: |
+          echo "## 🔒 Reporte de seguridad" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          npm audit --audit-level=none 2>&1 | tail -20 >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY

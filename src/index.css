@@ -14,6 +14,20 @@
 ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
 
 /* ── OptiWash Toast animations ──────────────────────────────────────────────── */
+
+/*
+ * Fix de ancho: con `unstyled: true` en <Toaster>, Sonner nunca marca sus toasts
+ * como data-styled="true", así que su regla interna `width: var(--width)` no se
+ * aplica a NINGÚN toast (ni siquiera a los toast.loading() sin componente custom).
+ * Sin esto, el <li> queda con ancho automático y el contenido se deforma con
+ * textos largos (como los mensajes de cupón). Lo forzamos aquí de forma
+ * incondicional, sin depender del atributo data-styled.
+ */
+[data-sonner-toast] {
+  width: min(360px, calc(100vw - 2rem)) !important;
+  box-sizing: border-box;
+}
+
 [data-sonner-toast] {
   animation: ow-slide-down 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

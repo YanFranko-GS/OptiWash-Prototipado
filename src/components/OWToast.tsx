@@ -44,15 +44,22 @@ export const OWToast: React.FC<ToastPayload> = ({ title, description, variant = 
 
   return (
     /*
-     * w-full: llena el ancho del contenedor de Sonner (controlado por --width en main.tsx)
-     * NO hay min-w ni max-w fijos aquí — el Toaster ya los gestiona con min(360px, 100vw-2rem)
+     * BUG CORREGIDO: con `unstyled: true` en el Toaster, Sonner deja de aplicar su regla
+     * `[data-sonner-toast][data-styled='true'] { width: var(--width) }` — ese atributo
+     * data-styled nunca es 'true' en toasts unstyled/custom. Sin ese ancho, el <li>
+     * contenedor queda con width:auto (position:absolute), así que un simple `w-full`
+     * aquí no tiene nada estable contra qué resolver el 100% y el toast se deforma con
+     * textos largos (como los mensajes de cupón). Por eso ahora fijamos el ancho aquí
+     * mismo con un valor explícito, sin depender del CSS interno de Sonner.
      */
-    <div className={cn(
-      'flex items-center gap-2.5 w-full',
-      'rounded-2xl shadow-2xl shadow-black/50 border border-white/[0.08]',
-      'pl-0 pr-3.5 py-3 overflow-hidden',
-      cfg.bg,
-    )}>
+    <div
+      style={{ width: 'min(360px, calc(100vw - 2rem))' }}
+      className={cn(
+        'flex items-center gap-2.5 mx-auto box-border',
+        'rounded-2xl shadow-2xl shadow-black/50 border border-white/[0.08]',
+        'pl-0 pr-3.5 py-3 overflow-hidden',
+        cfg.bg,
+      )}>
       {/* Accent bar — 3px, no shrinks */}
       <div className={cn('self-stretch w-[3px] rounded-full shrink-0 ml-3', cfg.accent)} />
 

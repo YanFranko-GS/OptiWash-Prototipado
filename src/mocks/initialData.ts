@@ -387,6 +387,153 @@ export const INITIAL_BUSINESSES: Business[] = [
   },
 ];
 
+// ─── Historial realista de reservas (generado) ──────────────────────────────
+// En vez de usar arrays de cifras "mágicas" para los gráficos del dashboard del
+// negocio, generamos un historial de reservas coherente con patrones reales de
+// demanda (más tráfico viernes-domingo, clientes recurrentes con peso variable,
+// servicios económicos más frecuentes que los premium). El dashboard del negocio
+// calcula TODAS sus métricas a partir de este historial — nada queda hardcodeado.
+
+function seededRandom(seed: number) {
+  let s = seed % 2147483647;
+  if (s <= 0) s += 2147483646;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function weightedPick<T>(rng: () => number, items: T[], weights: number[]): T {
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = rng() * total;
+  for (let i = 0; i < items.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return items[i];
+  }
+  return items[items.length - 1];
+}
+
+interface HistoryConfig {
+  businessId: string;
+  seed: number;
+  days: number;
+  startId: number;
+  commissionRate: number;
+  customerIds: string[];
+  customerWeights: number[];
+  services: { id: string; price: number }[];
+  serviceWeights: number[];
+  hourPoolByWeekday: Record<number, number[]>; // 0=domingo … 6=sábado, vacío = cerrado
+  countRangeByWeekday: Record<number, [number, number]>;
+  paymentMethods: ('cash' | 'card' | 'yape' | 'plin')[];
+  paymentWeights: number[];
+  cardBrands: ('Visa' | 'Mastercard' | 'Amex')[];
+}
+
+function generateHistory(cfg: HistoryConfig): Reservation[] {
+  const rng = seededRandom(cfg.seed);
+  const out: Reservation[] = [];
+  let idCounter = cfg.startId;
+
+  for (let dayOffset = cfg.days; dayOffset >= 2; dayOffset--) {
+    const d = new Date(Date.now() - dayOffset * 86400000);
+    const weekday = d.getDay();
+    const hours = cfg.hourPoolByWeekday[weekday];
+    if (!hours || hours.length === 0) continue; // cerrado ese día
+
+    const [minCount, maxCount] = cfg.countRangeByWeekday[weekday] ?? [0, 1];
+    const count = minCount + Math.floor(rng() * (maxCount - minCount + 1));
+    const dateStr = d.toISOString().split('T')[0];
+    const usedHours = new Set<string>();
+
+    for (let i = 0; i < count; i++) {
+      let hour = hours[Math.floor(rng() * hours.length)];
+      let tries = 0;
+      while (usedHours.has(String(hour)) && tries < 5) {
+        hour = hours[Math.floor(rng() * hours.length)];
+        tries++;
+      }
+      usedHours.add(String(hour));
+      const minute = rng() > 0.5 ? '00' : '30';
+      const time = `${String(hour).padStart(2, '0')}:${minute}`;
+
+      const customerId = weightedPick(rng, cfg.customerIds, cfg.customerWeights);
+      const service = weightedPick(rng, cfg.services, cfg.serviceWeights);
+      const paymentMethod = weightedPick(rng, cfg.paymentMethods, cfg.paymentWeights);
+      const totalAmount = service.price;
+      const commission = Math.round(totalAmount * cfg.commissionRate * 100) / 100;
+
+      const base: Reservation = {
+        id: `gen${cfg.businessId}${idCounter++}`,
+        customerId, businessId: cfg.businessId, serviceId: service.id,
+        date: dateStr, time, status: 'completed',
+        totalAmount, commission, paymentMethod,
+        createdAt: dateStr,
+      };
+
+      if (paymentMethod === 'card') {
+        base.cardBrand = cfg.cardBrands[Math.floor(rng() * cfg.cardBrands.length)];
+        base.paymentReference = String(1000 + Math.floor(rng() * 9000));
+      } else if (paymentMethod === 'cash') {
+        base.paymentReference = `CS-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      } else {
+        base.paymentReference = String(100000000 + Math.floor(rng() * 900000000));
+      }
+
+      out.push(base);
+    }
+  }
+  return out;
+}
+
+// Sparkle Wash Miraflores (b1) — negocio Pro, establecido, alta recurrencia.
+// Abierto 08:00–20:00 todos los días, domingo 09:00–15:00.
+const B1_HISTORY = generateHistory({
+  businessId: 'b1', seed: 4271, days: 42, startId: 1,
+  commissionRate: 0.08,
+  customerIds: ['u1', 'u2', 'u3', 'u7', 'u8'],
+  customerWeights: [30, 25, 20, 15, 10],
+  services: [
+    { id: 's1', price: 20 }, { id: 's2', price: 25 }, { id: 's3', price: 45 },
+    { id: 's4', price: 85 }, { id: 's5', price: 120 }, { id: 's6', price: 35 },
+  ],
+  serviceWeights: [25, 30, 22, 10, 6, 7],
+  hourPoolByWeekday: {
+    0: [9, 10, 11, 12, 13],                          // domingo (09–15)
+    1: [8, 9, 10, 14, 15, 16, 17, 18],                // lunes
+    2: [8, 9, 10, 14, 15, 16, 17, 18],                // martes
+    3: [8, 9, 10, 14, 15, 16, 17, 18],                // miércoles
+    4: [8, 9, 10, 11, 14, 15, 16, 17, 18, 19],        // jueves
+    5: [8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19],    // viernes
+    6: [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],// sábado
+  },
+  countRangeByWeekday: { 0: [2, 4], 1: [1, 3], 2: [1, 3], 3: [2, 3], 4: [2, 4], 5: [3, 6], 6: [4, 8] },
+  paymentMethods: ['cash', 'card', 'yape', 'plin'],
+  paymentWeights: [25, 30, 30, 15],
+  cardBrands: ['Visa', 'Mastercard', 'Amex'],
+});
+
+// Eco-Detailing San Isidro (b2) — negocio Free, más joven, menor volumen.
+// Abierto 07:00–19:00 L-V, 08:00–17:00 sábado, cerrado domingo.
+const B2_HISTORY = generateHistory({
+  businessId: 'b2', seed: 8842, days: 30, startId: 1,
+  commissionRate: 0.15,
+  customerIds: ['u1', 'u3', 'u7'],
+  customerWeights: [45, 35, 20],
+  services: [{ id: 's9', price: 20 }, { id: 's10', price: 45 }],
+  serviceWeights: [55, 45],
+  hourPoolByWeekday: {
+    0: [],
+    1: [7, 8, 9, 13, 14, 15, 16], 2: [7, 8, 9, 13, 14, 15, 16], 3: [7, 8, 9, 13, 14, 15, 16],
+    4: [7, 8, 9, 13, 14, 15, 16], 5: [7, 8, 9, 10, 13, 14, 15, 16, 17],
+    6: [8, 9, 10, 11, 13, 14, 15],
+  },
+  countRangeByWeekday: { 1: [0, 2], 2: [0, 2], 3: [0, 2], 4: [0, 2], 5: [1, 3], 6: [1, 3] },
+  paymentMethods: ['cash', 'card', 'yape'],
+  paymentWeights: [30, 35, 35],
+  cardBrands: ['Visa', 'Mastercard'],
+});
+
 export const INITIAL_RESERVATIONS: Reservation[] = [
   { id: 'r1', customerId: 'u1', businessId: 'b3', serviceId: 's17', date: today, time: '14:30', status: 'confirmed', totalAmount: 45, commission: 6.75, paymentMethod: 'card', cardBrand: 'Visa', paymentReference: '4242', createdAt: today },
   { id: 'r2', customerId: 'u1', businessId: 'b2', serviceId: 's11', date: tomorrow, time: '09:00', status: 'confirmed', totalAmount: 85, commission: 12.75, paymentMethod: 'yape', paymentReference: '847291036', createdAt: today },
@@ -395,11 +542,13 @@ export const INITIAL_RESERVATIONS: Reservation[] = [
   { id: 'r5', customerId: 'u1', businessId: 'b5', serviceId: 's25', date: w2ago, time: '10:00', status: 'completed', totalAmount: 55, commission: 1.65, paymentMethod: 'plin', paymentReference: '562038174', createdAt: w2ago },
   { id: 'r6', customerId: 'u2', businessId: 'b1', serviceId: 's3', date: today, time: '11:00', status: 'confirmed', totalAmount: 40.50, commission: 3.24, paymentMethod: 'card', cardBrand: 'Mastercard', paymentReference: '5511', createdAt: today },
   { id: 'r7', customerId: 'u3', businessId: 'b5', serviceId: 's27', date: yesterday, time: '15:00', status: 'completed', totalAmount: 80, commission: 2.40, paymentMethod: 'yape', paymentReference: '193847562', createdAt: yesterday },
-  { id: 'r8', customerId: 'u7', businessId: 'b1', serviceId: 's2', date: d2, time: '09:00', status: 'confirmed', totalAmount: 25, commission: 3.75, paymentMethod: 'cash', paymentReference: 'CS-3M8VN', createdAt: today },
+  { id: 'r8', customerId: 'u7', businessId: 'b1', serviceId: 's2', date: d2, time: '09:00', status: 'confirmed', totalAmount: 25, commission: 2.00, paymentMethod: 'cash', paymentReference: 'CS-3M8VN', createdAt: today },
   { id: 'r9', customerId: 'u8', businessId: 'b1', serviceId: 's5', date: d3, time: '10:00', status: 'confirmed', totalAmount: 120, commission: 9.60, paymentMethod: 'card', cardBrand: 'Visa', paymentReference: '9900', createdAt: today },
   { id: 'r10', customerId: 'u2', businessId: 'b1', serviceId: 's4', date: tomorrow, time: '14:00', status: 'confirmed', totalAmount: 76.50, commission: 6.12, paymentMethod: 'plin', paymentReference: '720461839', createdAt: today },
-  { id: 'r11', customerId: 'u7', businessId: 'b1', serviceId: 's6', date: today, time: '09:00', status: 'checkin', totalAmount: 35, commission: 5.25, paymentMethod: 'cash', paymentReference: 'CS-9D4HT', createdAt: today },
+  { id: 'r11', customerId: 'u7', businessId: 'b1', serviceId: 's6', date: today, time: '09:00', status: 'checkin', totalAmount: 35, commission: 2.80, paymentMethod: 'cash', paymentReference: 'CS-9D4HT', createdAt: today },
   { id: 'r12', customerId: 'u3', businessId: 'b1', serviceId: 's3', date: w1ago, time: '11:00', status: 'completed', totalAmount: 45, commission: 3.60, paymentMethod: 'card', cardBrand: 'Visa', paymentReference: '1881', createdAt: w1ago },
+  ...B1_HISTORY,
+  ...B2_HISTORY,
 ];
 
 export const INITIAL_REVIEWS: Review[] = [
