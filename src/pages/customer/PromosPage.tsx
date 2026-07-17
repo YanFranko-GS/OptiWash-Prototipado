@@ -125,6 +125,7 @@ const PromosPage: React.FC = () => {
   const [notifications, setNotifications] = useState(() => getMockNotifications('customer'));
   const [historyOpen, setHistoryOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const { loading } = usePageLoad(700);
 
   useEffect(() => {
@@ -253,31 +254,169 @@ const PromosPage: React.FC = () => {
           </motion.div>
 
           {/* ── CUPONES ──────────────────────────────────────────────────── */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-extrabold text-gray-900 flex items-center gap-2">
-                <Ticket size={16} className="text-[#2563EB]" /> Tus Cupones
-              </h2>
-              <span className="text-xs text-gray-400">{activeCoupons.filter(c => !usedCouponIds.has(c.id)).length} activos · {usedCouponIds.size} usados</span>
-            </div>
-            <div className="space-y-3">
-              {activeCoupons.length === 0 ? (
-                <div className="bg-white rounded-2xl p-6 text-center border border-gray-100">
-                  <Tag size={28} className="text-gray-300 mx-auto mb-2" />
-                  <p className="text-sm font-semibold text-gray-500">No hay cupones disponibles en este momento</p>
+          {(() => {
+            // ─ Clasificar cupones por categoría / temporada ─────────────
+            type CouponGroup = {
+              key: string;
+              label: string;
+              icon: React.ElementType;
+              color: string;
+              bgColor: string;
+              coupons: Coupon[];
+            };
+
+            const classifyCoupon = (c: Coupon): string => {
+              const badge = (c.badge ?? '').toLowerCase();
+              const cats  = c.applicableCategories.map(x => x.toLowerCase());
+
+              // Temporada / estacional
+              if (badge.includes('temporada') || badge.includes('verano')
+                || badge.includes('invierno') || badge.includes('navidad')
+                || badge.includes('fiestas'))
+                return 'temporada';
+
+              // Bienvenida / primer uso
+              if (badge.includes('bienvenida') || badge.includes('nuevo')
+                || c.code.toLowerCase().includes('newuser')
+                || c.code.toLowerCase().includes('nuevo'))
+                return 'bienvenida';
+
+              // Referidos
+              if (badge.includes('referido') || c.code.toLowerCase().includes('referido'))
+                return 'referido';
+
+              // Categorías de servicio
+              if (cats.includes('lavado'))                     return 'lavado';
+              if (cats.includes('detallado') || cats.includes('especial')) return 'detallado';
+
+              return 'general';
+            };
+
+            const GROUP_META: Record<string, Omit<CouponGroup, 'coupons' | 'key'>> = {
+              lavado:     { label: 'Lavado',              icon: Droplets, color: 'text-blue-600',   bgColor: 'bg-blue-50' },
+              detallado:  { label: 'Detallado & Especial', icon: Star,     color: 'text-purple-600', bgColor: 'bg-purple-50' },
+              temporada:  { label: 'Temporada',           icon: Sparkles, color: 'text-amber-600',  bgColor: 'bg-amber-50' },
+              bienvenida: { label: 'Bienvenida',          icon: Gift,     color: 'text-rose-500',   bgColor: 'bg-rose-50' },
+              referido:   { label: 'Referidos',           icon: Users,    color: 'text-violet-600', bgColor: 'bg-violet-50' },
+              general:    { label: 'General',             icon: Tag,      color: 'text-gray-600',   bgColor: 'bg-gray-100' },
+            };
+
+            const ORDER = ['temporada', 'lavado', 'detallado', 'bienvenida', 'referido', 'general'];
+
+            const grouped: CouponGroup[] = ORDER
+              .map(key => {
+                const meta = GROUP_META[key];
+                const coupons = activeCoupons.filter(c => classifyCoupon(c) === key);
+                return { key, ...meta, coupons };
+              })
+              .filter(g => g.coupons.length > 0);
+
+            // Tab state is at component level (activeGroupKey, setActiveGroupKey)
+
+            const visibleGroups = activeGroupKey
+              ? grouped.filter(g => g.key === activeGroupKey)
+              : grouped;
+
+            const availableCount = activeCoupons.filter(c => !usedCouponIds.has(c.id)).length;
+
+            return (
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="font-extrabold text-gray-900 flex items-center gap-2">
+                    <Ticket size={16} className="text-[#2563EB]" /> Tus Cupones
+                  </h2>
+                  <span className="text-xs text-gray-400">{availableCount} activos · {usedCouponIds.size} usados</span>
                 </div>
-              ) : (
-                activeCoupons.map((coupon, i) => (
-                  <CouponCard key={coupon.id} coupon={coupon} index={i}
-                    alreadyUsed={usedCouponIds.has(coupon.id)}
-                    copied={copiedCode === coupon.code}
-                    onCopy={() => handleCopy(coupon.code)}
-                    onUseNow={() => handleUseNow(coupon)}
-                  />
-                ))
-              )}
-            </div>
-          </div>
+
+                {/* Filter pills */}
+                {grouped.length > 1 && (
+                  <div className="flex gap-2 overflow-x-auto pb-3 -mx-4 px-4 scrollbar-hide">
+                    <motion.button
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => setActiveGroupKey(null)}
+                      className={cn(
+                        'flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border-2 whitespace-nowrap transition-all shrink-0',
+                        activeGroupKey === null
+                          ? 'bg-[#2563EB] border-[#2563EB] text-white shadow-md'
+                          : 'border-gray-200 text-gray-500 hover:border-gray-300 bg-white'
+                      )}>
+                      <Tag size={11} /> Todos ({activeCoupons.length})
+                    </motion.button>
+                    {grouped.map(g => {
+                      const Icon = g.icon;
+                      const isActive = activeGroupKey === g.key;
+                      return (
+                        <motion.button key={g.key}
+                          whileTap={{ scale: 0.95 }}
+                          onClick={() => setActiveGroupKey(isActive ? null : g.key)}
+                          className={cn(
+                            'flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold border-2 whitespace-nowrap transition-all shrink-0',
+                            isActive
+                              ? 'bg-[#2563EB] border-[#2563EB] text-white shadow-md'
+                              : 'border-gray-200 text-gray-500 hover:border-gray-300 bg-white'
+                          )}>
+                          <Icon size={11} /> {g.label} ({g.coupons.length})
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {activeCoupons.length === 0 ? (
+                  <div className="bg-white rounded-2xl p-6 text-center border border-gray-100">
+                    <Tag size={28} className="text-gray-300 mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-gray-500">No hay cupones disponibles en este momento</p>
+                  </div>
+                ) : (
+                  <div className="space-y-5">
+                    <AnimatePresence mode="popLayout">
+                      {visibleGroups.map(group => {
+                        const GroupIcon = group.icon;
+                        return (
+                          <motion.div key={group.key}
+                            initial={{ opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -8 }}
+                            transition={{ type: 'spring', stiffness: 300, damping: 25 }}>
+                            {/* Section header */}
+                            <div className={cn('flex items-center gap-2 mb-2.5 px-1')}>
+                              <div className={cn('w-7 h-7 rounded-lg flex items-center justify-center', group.bgColor)}>
+                                <GroupIcon size={13} className={group.color} />
+                              </div>
+                              <div>
+                                <p className={cn('text-sm font-extrabold text-gray-800')}>{group.label}</p>
+                                <p className="text-[10px] text-gray-400 font-medium">
+                                  {group.coupons.length} cupón{group.coupons.length !== 1 ? 'es' : ''}
+                                  {group.key === 'temporada' && ' · Oferta estacional'}
+                                  {group.key === 'lavado' && ' · Servicios de lavado'}
+                                  {group.key === 'detallado' && ' · Detallado & Premium'}
+                                  {group.key === 'bienvenida' && ' · Para nuevos usuarios'}
+                                  {group.key === 'referido' && ' · Por recomendar amigos'}
+                                  {group.key === 'general' && ' · Aplica a todo'}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Coupon cards */}
+                            <div className="space-y-3">
+                              {group.coupons.map((coupon, i) => (
+                                <CouponCard key={coupon.id} coupon={coupon} index={i}
+                                  alreadyUsed={usedCouponIds.has(coupon.id)}
+                                  copied={copiedCode === coupon.code}
+                                  onCopy={() => handleCopy(coupon.code)}
+                                  onUseNow={() => handleUseNow(coupon)}
+                                />
+                              ))}
+                            </div>
+                          </motion.div>
+                        );
+                      })}
+                    </AnimatePresence>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* ── OFERTAS FLASH ─────────────────────────────────────────────── */}
           <div>

@@ -279,7 +279,7 @@ export const useStore = create<AppStore>()(
     }),
     {
       name: 'optiwash_v2',
-      version: 6,
+      version: 7,
       migrate: (persisted) => {
         const state = persisted as Partial<AppStore> & Record<string, unknown>;
         if (state.businessTheme !== 'light' && state.businessTheme !== 'dark') state.businessTheme = 'light';
@@ -300,8 +300,15 @@ export const useStore = create<AppStore>()(
             ...r, paymentMethod: (r.paymentMethod as string) === 'app' ? 'yape' : r.paymentMethod,
           }));
         }
+        // Mergear cupones nuevos que no existan en el estado persistido
         if (!Array.isArray(state.coupons) || (state.coupons as Coupon[]).length === 0) {
           state.coupons = INITIAL_COUPONS;
+        } else {
+          const existingIds = new Set((state.coupons as Coupon[]).map(c => c.id));
+          const newCoupons = INITIAL_COUPONS.filter(c => !existingIds.has(c.id));
+          if (newCoupons.length > 0) {
+            state.coupons = [...(state.coupons as Coupon[]), ...newCoupons];
+          }
         }
         if (!state.platformConfig) state.platformConfig = INITIAL_PLATFORM_CONFIG;
         if (!state.filters) state.filters = DEFAULT_FILTERS;
