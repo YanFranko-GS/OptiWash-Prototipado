@@ -23,12 +23,29 @@
  * textos largos (como los mensajes de cupón). Lo forzamos aquí de forma
  * incondicional, sin depender del atributo data-styled.
  */
-[data-sonner-toast] {
-  width: min(360px, calc(100vw - 2rem)) !important;
-  box-sizing: border-box;
+/*
+ * Contenedor del toaster (el <ol> fijo de Sonner) — forzamos que ocupe exactamente
+ * el viewport para que los toasts hijos con margin:auto queden centrados.
+ */
+[data-sonner-toaster] {
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  max-width: 100vw !important;
+  padding-left: 1rem !important;
+  padding-right: 1rem !important;
+  box-sizing: border-box !important;
 }
 
 [data-sonner-toast] {
+  width: 100% !important;
+  max-width: 360px !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  left: 0 !important;
+  right: 0 !important;
+  box-sizing: border-box;
+  overflow: hidden;
   animation: ow-slide-down 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 

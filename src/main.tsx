@@ -13,8 +13,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       duration={3800}
       visibleToasts={4}
       style={{
-        /* Ancho responsivo: llena el viewport menos 2rem de margen, máximo 360px */
-        '--width': 'min(360px, calc(100vw - 2rem))',
+        /* Ancho responsivo: el contenedor ocupa todo el ancho, cada toast individual
+           controla su propio max-width vía CSS en index.css */
+        '--width': '100%',
       } as React.CSSProperties}
       toastOptions={{
         unstyled: true,

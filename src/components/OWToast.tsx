@@ -53,8 +53,8 @@ export const OWToast: React.FC<ToastPayload> = ({ title, description, variant = 
      * mismo con un valor explícito, sin depender del CSS interno de Sonner.
      */
     <div
-      style={{ width: 'min(360px, calc(100vw - 2rem))' }}
       className={cn(
+        'w-full max-w-[360px]',
         'flex items-center gap-2.5 mx-auto box-border',
         'rounded-2xl shadow-2xl shadow-black/50 border border-white/[0.08]',
         'pl-0 pr-3.5 py-3 overflow-hidden',

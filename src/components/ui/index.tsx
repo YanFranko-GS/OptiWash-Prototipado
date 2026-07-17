@@ -313,7 +313,7 @@ export const NotificationsDropdown: React.FC<NotificationsDropdownProps> = ({ no
       <AnimatePresence>
         {open && (
           <motion.div initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8, scale: 0.97 }}
-            className="absolute right-0 mt-2 w-80 bg-white dark:bg-[#0F172A] dark:border-white/10 rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
+            className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-[#0F172A] dark:border-white/10 rounded-2xl shadow-xl border border-gray-100 z-50 overflow-hidden">
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-white/10">
               <p className="font-bold text-gray-900 dark:text-white text-sm">Notificaciones</p>
               {unread > 0 && (
