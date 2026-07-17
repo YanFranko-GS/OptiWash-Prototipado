@@ -39,6 +39,44 @@ function MapRecenter({ lat, lng }: { lat: number; lng: number }) {
 const DEFAULT_LAT = -12.1191;
 const DEFAULT_LNG = -77.0289;
 
+/**
+ * Genera coordenadas dinámicas para cada negocio alrededor de la ubicación del usuario.
+ * Usa un hash simple del business ID como seed para que las posiciones sean consistentes
+ * entre re-renders, pero varíen entre negocios.
+ */
+function generateNearbyCoords(
+  userLat: number,
+  userLng: number,
+  businessId: string,
+  index: number,
+): { lat: number; lng: number } {
+  // Seed basado en el ID del negocio para consistencia
+  let seed = 0;
+  for (let i = 0; i < businessId.length; i++) {
+    seed = ((seed << 5) - seed + businessId.charCodeAt(i)) | 0;
+  }
+  seed = Math.abs(seed);
+
+  // Radio entre 0.5km y 4km, convertido a grados (~0.009° por km en latitud)
+  const KM_TO_DEG_LAT = 0.009;
+  const KM_TO_DEG_LNG = 0.009 / Math.cos((userLat * Math.PI) / 180);
+
+  // Distribuir en ángulos uniformes con algo de variación
+  const baseAngle = ((index * 137.508) + (seed % 360)) * (Math.PI / 180); // ángulo dorado
+  const radiusKm = 0.5 + ((seed % 1000) / 1000) * 3.5; // 0.5 – 4.0 km
+
+  const offsetLat = Math.cos(baseAngle) * radiusKm * KM_TO_DEG_LAT;
+  const offsetLng = Math.sin(baseAngle) * radiusKm * KM_TO_DEG_LNG;
+
+  return {
+    lat: userLat + offsetLat,
+    lng: userLng + offsetLng,
+  };
+}
+
+/** Umbral: si el usuario está a más de 10km de la ubicación default, reubicar los pines */
+const REPOSITION_THRESHOLD_KM = 10;
+
 // Business card at bottom (PDF page 4)
 const BusinessBottomCard: React.FC<{ business: Business; distance: number }> = ({ business, distance }) => {
   const navigate = useNavigate();
@@ -298,6 +336,12 @@ const HomePage: React.FC = () => {
     );
   }, []);
 
+  // Determinar si debemos reubicar los pines dinámicamente
+  const shouldReposition = useMemo(() => {
+    const distFromDefault = calcDistance(userLat, userLng, DEFAULT_LAT, DEFAULT_LNG);
+    return distFromDefault > REPOSITION_THRESHOLD_KM;
+  }, [userLat, userLng]);
+
   const activeFilterCount = useMemo(() => {
     let n = 0;
     if (filters.types.length > 0) n++;
@@ -310,7 +354,18 @@ const HomePage: React.FC = () => {
 
   const approvedBiz = useMemo(() => businesses
     .filter(b => b.status === 'approved')
-    .map(b => ({ ...b, distance: calcDistance(userLat, userLng, b.lat, b.lng) }))
+    .map((b, index) => {
+      // Si el usuario está lejos de Lima (datos mock), reposicionar pines alrededor suyo
+      const coords = shouldReposition
+        ? generateNearbyCoords(userLat, userLng, b.id, index)
+        : { lat: b.lat, lng: b.lng };
+      return {
+        ...b,
+        lat: coords.lat,
+        lng: coords.lng,
+        distance: calcDistance(userLat, userLng, coords.lat, coords.lng),
+      };
+    })
     .filter(b => !search || b.name.toLowerCase().includes(search.toLowerCase()) || b.district.toLowerCase().includes(search.toLowerCase()))
     .filter(b => b.distance <= filters.maxDistance)
     .filter(b => b.rating >= filters.minRating)
@@ -330,7 +385,7 @@ const HomePage: React.FC = () => {
       return filters.types.some(type => activeServices.some(s => serviceMatchesType(s, type)));
     })
     .sort((a, b) => a.distance - b.distance),
-    [businesses, userLat, userLng, search, filters]);
+    [businesses, userLat, userLng, search, filters, shouldReposition]);
 
   return (
     <div className="relative h-screen flex flex-col">

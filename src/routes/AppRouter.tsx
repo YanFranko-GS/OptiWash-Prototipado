@@ -6,6 +6,7 @@ import { NetworkStatusBar } from '../components/NetworkStatusBar';
 
 import { SplashPage, OnboardingPage, RegisterPage, LoginPage } from '../pages/auth/AuthPages';
 import BusinessLandingPage from '../pages/auth/BusinessLanding';
+import QrRedirectPage from '../pages/QrRedirect';
 
 import HomePage, { FiltersPage } from '../pages/customer/HomePage';
 import CarWashDetailPage from '../pages/customer/CarWashDetail';
@@ -104,6 +105,8 @@ const AppRouter: React.FC = () => {
         <Route path="/admin/reports" element={<ProtectedRoute role="admin"><AdminLayout><AdminReportsPage /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/support" element={<ProtectedRoute role="admin"><AdminLayout><AdminSupportPage /></AdminLayout></ProtectedRoute>} />
         <Route path="/admin/coupons" element={<ProtectedRoute role="admin"><AdminLayout><AdminCouponsPage /></AdminLayout></ProtectedRoute>} />
+
+        <Route path="/qr" element={<QrRedirectPage />} />
 
         <Route path="*" element={<NotFound />} />
       </Routes>

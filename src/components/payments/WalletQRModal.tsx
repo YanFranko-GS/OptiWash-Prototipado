@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
+import { buildWalletQrUrl } from '../../utils/qrUrl';
 import { Loader2, CheckCircle2, RefreshCw, ShieldCheck, Smartphone, Clock } from 'lucide-react';
 import { Modal, Button } from '../ui';
 import { formatCurrency, generateOperationCode, maskPhone, cn } from '../../utils';
@@ -69,7 +70,8 @@ export const WalletQRModal: React.FC<WalletQRModalProps> = ({ isOpen, onClose, m
     onConfirmed(opCode);
   };
 
-  const qrPayload = `OPTIWASH|${method.toUpperCase()}|TEL:${businessPhone.replace(/\D/g, '')}|MONTO:${amount.toFixed(2)}|REF:${qrSeed}-${Date.now()}`;
+  const qrRef = `${qrSeed}-${Date.now()}`;
+  const qrPayload = buildWalletQrUrl(method, businessPhone, amount, qrRef);
 
   return (
     <Modal isOpen={isOpen} onClose={stage === 'success' ? handleContinue : onClose} size="sm">

@@ -7,6 +7,7 @@ import {
   QrCode, Phone, Scan
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { buildCheckinQrUrl } from '../../utils/qrUrl';
 import { ow } from '../../utils/ow';
 import { useStore } from '../../stores/appStore';
 import { formatCurrency, cn, handleImgError, formatDateLabel, formatLongDate } from '../../utils';
@@ -330,7 +331,7 @@ const MyReservationsPage: React.FC = () => {
               {/* QR */}
               <div className="inline-flex p-3 rounded-2xl bg-gray-50 ring-4 ring-gray-100 mb-3">
                 <QRCodeSVG
-                  value={`OPTIWASH|CHECKIN|${checkinRes.id}|${checkinRes.date}|${checkinRes.time}`}
+                  value={buildCheckinQrUrl(checkinRes.id, checkinRes.date, checkinRes.time)}
                   size={160} level="M" fgColor="#111827" bgColor="#F9FAFB" includeMargin={false}
                 />
               </div>
